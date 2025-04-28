@@ -6,3 +6,6 @@ edition = "2024"
 [dependencies]
 thiserror = "1.0"
 gate_calc_log_bits = "0.1.0"
+
+[dev-dependencies]
+min_infmachine = { path = "../min_infmachine", version = "0.1.0" }

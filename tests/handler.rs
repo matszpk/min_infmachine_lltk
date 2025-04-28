@@ -150,3 +150,109 @@ fn test_routine_handler() {
         ]
     );
 }
+
+use min_infmachine::MinInfMachine;
+
+// return table and stop step
+fn gen_return_handler_run_test(
+    return_bits: usize,
+    number: usize,
+    temp_buffer: bool,
+    forward: bool,
+    start: usize,
+) -> (MinInfMachine<usize>, usize) {
+    let mut builder = MISimpleBuilder::new();
+    let start_label = format!("code{}", start);
+    for _ in 0..10 {
+        builder.i(MINF_TBRF.into());
+        builder.i(MINF_MARF.into());
+    }
+    builder.i((MINF_MR, start_label).into());
+    let mut ret_handler = RoutineHandler::<String>::new("routine0", temp_buffer, forward);
+    builder.l("routine0");
+    for i in 0..number {
+        let cslabel = format!("code{}s", i);
+        let cretlabel = format!("code{}_ret", i);
+        ret_handler.add_label(&cslabel, cretlabel.into());
+    }
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())).into());
+
+    for i in 0..number {
+        let clabel = format!("code{}", i);
+        let cslabel = format!("code{}s", i);
+        let cretlabel = format!("code{}_ret", i);
+        builder.l(&clabel);
+        builder.i(MINF_MR.into());
+        builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_call(&cslabel))).into());
+        builder.l(&cretlabel);
+        builder.i(MINF_STOP.into());
+        if i == start {
+            builder.l("stop_step");
+        }
+    }
+    ret_handler.install_return(Some(return_bits), &mut builder);
+    builder.i(MINF_STOP.into());
+    let (code, labels) = builder.try_to_code().unwrap();
+    eprintln!("CodeLen: {:?}", code.len());
+    let tbl = to_table(code);
+    // eprintln!("Labels: {:?}", labels);
+    // eprintln!("TBl: {:?}", tbl);
+    let stop_step = labels[labels
+        .binary_search_by_key(&"stop_step".to_string(), |(l, _)| l.clone())
+        .unwrap()]
+    .1;
+    (MinInfMachine::new_with_table(tbl).unwrap(), stop_step)
+}
+
+#[test]
+fn test_return_handler_run() {
+    for temp_buffer in [false, true] {
+        for forward in [false, true] {
+            for return_bits in 0..5 {
+                for number in 1..=1 << return_bits {
+                    for start in 0..number {
+                        eprintln!(
+                            "SSX {} {} {} {} {}",
+                            temp_buffer, forward, return_bits, number, start
+                        );
+                        let (mut machine, stop_step) = gen_return_handler_run_test(
+                            return_bits,
+                            number,
+                            temp_buffer,
+                            forward,
+                            start,
+                        );
+                        machine.execute();
+                        let state = machine
+                            .state()
+                            .into_iter()
+                            .enumerate()
+                            .fold(0, |a, (b, v)| a | (usize::from(*v) << b));
+                        if temp_buffer {
+                            assert_eq!(
+                                10, machine.temp_buffer_pos,
+                                "{} {} {} {} {}",
+                                temp_buffer, forward, return_bits, number, start
+                            );
+                        } else {
+                            assert_eq!(
+                                10, machine.mem_address_pos,
+                                "{} {} {} {} {}",
+                                temp_buffer, forward, return_bits, number, start
+                            );
+                        }
+                        eprintln!(
+                            "SS {} {} {} {} {}: {} {}",
+                            temp_buffer, forward, return_bits, number, start, state, stop_step
+                        );
+                        assert_eq!(
+                            state, stop_step,
+                            "{} {} {} {} {}",
+                            temp_buffer, forward, return_bits, number, start
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

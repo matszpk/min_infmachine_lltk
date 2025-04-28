@@ -517,10 +517,14 @@ where
         let code_len = out_code.len();
         for instr in &mut out_code {
             if instr.func_fr0.is_stop() {
-                instr.next_fr0 = 0;
+                if instr.next_fr0 >= code_len {
+                    instr.next_fr0 = 0;
+                }
             }
             if instr.func_fr1.is_stop() {
-                instr.next_fr1 = 0;
+                if instr.next_fr1 >= code_len {
+                    instr.next_fr1 = 0;
+                }
             }
         }
         if out_code
