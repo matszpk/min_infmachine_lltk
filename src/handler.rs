@@ -508,3 +508,65 @@ where
         Ok(())
     }
 }
+
+#[derive(Clone, Debug)]
+pub struct DataHandler<Label> {
+    name: Label,
+    // number of bits used to store return id
+    data_bits: usize,
+    jump: Label,
+    values: Vec<bool>,
+    // temp_buffer - if true then temp_buffer else mem_address.
+    temp_buffer: bool,
+}
+
+impl<Label> DataHandler<Label>
+where
+    Label: Clone + std::fmt::Display + From<String>,
+{
+    pub fn new(name: &str, data_bits: usize, jump: Label, temp_buffer: bool) -> Self {
+        assert!(data_bits < usize::BITS as usize);
+        Self {
+            name: name.to_string().into(),
+            jump,
+            data_bits,
+            values: vec![false; 1 << data_bits],
+            temp_buffer,
+        }
+    }
+
+    pub fn name(&self) -> &Label {
+        &self.name
+    }
+
+    pub fn data_bits(&self) -> usize {
+        self.data_bits
+    }
+
+    pub fn jump(&self) -> Label {
+        self.jump.clone()
+    }
+
+    pub fn temp_buffer(&self) -> bool {
+        self.temp_buffer
+    }
+
+    // returns OutState that put given data
+    pub fn data_jump(&mut self, data: usize) -> Label {
+        format!("{}_putdata_{1}_{2:01$b}", self.name, self.data_bits, data).into()
+    }
+
+    // returns OutState that put given data
+    pub fn put_data(&mut self, data: usize) -> Label {
+        self.values[data] = true;
+        self.data_jump(data)
+    }
+
+    // pub fn install_data(self, builder: &mut Builder) {
+    //     if self.temp_buffer {
+    //         self.install_data_temp_buffer(builder);
+    //     } else {
+    //         self.install_data_mem_address(builder);
+    //     }
+    // }
+}

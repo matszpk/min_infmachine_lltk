@@ -536,6 +536,14 @@ where
             Ok((out_code, out_map))
         }
     }
+
+    pub fn to_code(self) -> (Vec<MinInfInstr>, Vec<(Label, usize)>)
+    where
+        <Instr as CheckInstrAssertions>::Error: Debug,
+        <Instr as TryIntoInstr<Label>>::Error: Debug,
+    {
+        self.try_to_code().unwrap()
+    }
 }
 
 impl<Label, Instr> MinInfCodeTrait<Label, Instr> for MinInfBuilder<Label, Instr> {
