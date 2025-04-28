@@ -38,10 +38,6 @@ pub trait MinInfCodeTrait<Label, Instr> {
     fn get_code(&self) -> &Vec<Instr>;
 }
 
-pub trait MinInfChangeLabelTrait<Label> {
-    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(&mut self, f: F) -> Result<(), E>;
-}
-
 pub trait MinInfJoinTrait {
     type Error;
     fn join(&mut self, second: Self) -> Result<(), Self::Error>
@@ -528,42 +524,6 @@ where
 impl<Label, Instr> MinInfCodeTrait<Label, Instr> for MinInfBuilder<Label, Instr> {
     fn get_code(&self) -> &Vec<Instr> {
         &self.code
-    }
-}
-
-impl<Label, Instr> MinInfChangeLabelTrait<Label> for MinInfBuilder<Label, Instr>
-where
-    Label: Hash + PartialEq + Eq,
-    Instr: MinInfBuildInstrTrait<Label>,
-{
-    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(&mut self, f: F) -> Result<(), E> {
-        for instr in self.code.iter_mut() {
-            let next_fr0 = instr.get_next_fr0();
-            if let Some(label) = next_fr0.label.as_ref() {
-                match f(label) {
-                    Ok(l) => instr.set_next_fr0_label(Some(l)),
-                    Err(e) => {
-                        return Err(e);
-                    }
-                }
-            }
-            let next_fr1 = instr.get_next_fr1();
-            if let Some(label) = next_fr1.label.as_ref() {
-                match f(label) {
-                    Ok(l) => instr.set_next_fr1_label(Some(l)),
-                    Err(e) => {
-                        return Err(e);
-                    }
-                }
-            }
-        }
-        let new_label_map = self
-            .label_map
-            .drain()
-            .map(|(k, v)| Ok((f(&k)?, v)))
-            .collect::<Result<HashMap<_, _>, _>>()?;
-        self.label_map = new_label_map;
-        Ok(())
     }
 }
 
@@ -1664,15 +1624,5 @@ where
 {
     fn get_code(&self) -> &Vec<Instr> {
         &self.builder.get_code()
-    }
-}
-
-impl<Builder, Label> MinInfChangeLabelTrait<Label> for MinInfWithStateVar<Builder>
-where
-    Builder: MinInfChangeLabelTrait<Label>,
-{
-    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(&mut self, f: F) -> Result<(), E> {
-        self.builder.change_labels(f)?;
-        Ok(())
     }
 }
