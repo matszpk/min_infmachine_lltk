@@ -91,10 +91,11 @@ where
         Ok(())
     }
 
-    pub fn try_jump_to_call(
-        &mut self,
-        label_name: &str,
-    ) -> Result<String, RoutineHandlerSimpleError> {
+    pub fn add_label(&mut self, label_name: &str, label: Label) {
+        self.try_add_label(label_name, label).unwrap();
+    }
+
+    pub fn try_jump_to_call(&self, label_name: &str) -> Result<Label, RoutineHandlerSimpleError> {
         if let Some(id) = self.label_map.get(label_name) {
             Ok(format!("{}_putret_x_{:b}", self.name, id).into())
         } else {
@@ -105,8 +106,12 @@ where
         }
     }
 
-    pub fn jump_to_return(&self) -> String {
-        format!("{}_return", self.name)
+    pub fn jump_to_call(&self, label_name: &str) -> Label {
+        self.try_jump_to_call(label_name).unwrap()
+    }
+
+    pub fn jump_to_return(&self) -> Label {
+        format!("{}_return", self.name).into()
     }
 
     // Install routines to process return mem_address or temp_buffer in backward.
@@ -176,6 +181,16 @@ where
         } else {
             self.try_install_return_forward(return_bits, builder)
         }
+    }
+
+    pub fn install_return<Builder, Instr>(self, return_bits: Option<usize>, builder: &mut Builder)
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+    {
+        self.try_install_return(return_bits, builder).unwrap()
     }
 
     #[inline]
