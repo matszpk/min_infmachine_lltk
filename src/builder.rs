@@ -1558,6 +1558,14 @@ impl<Builder> MinInfWithStateVar<Builder> {
     pub fn free(self) -> Builder {
         self.builder
     }
+
+    pub fn switch(self, state_num: usize) -> Self {
+        if self.state_num != state_num {
+            Self::new(self.free(), state_num)
+        } else {
+            self
+        }
+    }
 }
 
 impl<Label> MinInfBuilderTrait<Label, MinInfBuildInstr<Label>>
@@ -1639,3 +1647,6 @@ where
         &self.builder.get_code()
     }
 }
+
+pub type MISimpleBuilder = MinInfBuilder<String, MinInfBuildInstr<String>>;
+pub type MIStdBuilder = MinInfBuilder<String, MinInfBInstrSingleSVInt<String>>;
