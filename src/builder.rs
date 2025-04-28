@@ -21,6 +21,13 @@ pub trait MinInfLabelTrait<Label> {
     where
         Label: From<L>;
     fn get_label_map(&self) -> &HashMap<Label, usize>;
+    fn l<L: Clone + Debug>(&mut self, label: L)
+    where
+        Self::Error: Debug,
+        Label: From<L>,
+    {
+        self.add_label(label);
+    }
 }
 
 pub trait MinInfBuilderTrait<Label, Instr> {
@@ -32,6 +39,12 @@ pub trait MinInfBuilderTrait<Label, Instr> {
         self.try_add_instr(instr).unwrap();
     }
     fn try_add_instr(&mut self, instr: Instr) -> Result<(), Self::Error>;
+    fn i(&mut self, instr: Instr)
+    where
+        Self::Error: Debug,
+    {
+        self.add_instr(instr)
+    }
 }
 
 pub trait MinInfCodeTrait<Label, Instr> {
