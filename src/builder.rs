@@ -1649,4 +1649,5 @@ where
 }
 
 pub type MISimpleBuilder = MinInfBuilder<String, MinInfBuildInstr<String>>;
-pub type MIStdBuilder = MinInfBuilder<String, MinInfBInstrSingleSVInt<String>>;
+pub type MIStdSVRootBuilder = MinInfBuilder<String, MinInfBInstrSingleSVInt<String>>;
+pub type MIStdSVBuilder = MinInfWithStateVar<MIStdSVRootBuilder>;
