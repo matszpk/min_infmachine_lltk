@@ -1,7 +1,6 @@
 use crate::builder::*;
 use crate::*;
 
-use gate_calc_log_bits::*;
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -179,6 +178,48 @@ where
         }
     }
 
+    #[inline]
+    fn b_label<Builder, Instr, L>(
+        &self,
+        builder: &mut Builder,
+        label: L,
+    ) -> Result<
+        (),
+        RoutineHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        L: Clone + Debug,
+        Label: From<L>,
+    {
+        builder
+            .try_add_label(label)
+            .map_err(|e| RoutineHandlerError::LabelError(self.name.to_string(), e))
+    }
+
+    #[inline]
+    fn b_instr<Builder, Instr>(
+        &self,
+        builder: &mut Builder,
+        instr: Instr,
+    ) -> Result<
+        (),
+        RoutineHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    {
+        builder
+            .try_add_instr(instr)
+            .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))
+    }
+
     fn try_install_put_return<Builder, Instr>(
         &self,
         return_bits: usize,
@@ -215,20 +256,17 @@ where
                 format!("{}_putret_x_{:b}", self.name, 0)
             }
             .into();
-            builder
-                .try_add_label(label)
-                .map_err(|e| RoutineHandlerError::LabelError(self.name.to_string(), e))?;
-            builder
-                .try_add_instr(
-                    (
-                        MINF_MR,
-                        MINF_MR,
-                        self.name.clone().into(),
-                        self.name.clone().into(),
-                    )
-                        .into(),
+            self.b_label(builder, label)?;
+            self.b_instr(
+                builder,
+                (
+                    MINF_MR,
+                    MINF_MR,
+                    self.name.clone().into(),
+                    self.name.clone().into(),
                 )
-                .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+                    .into(),
+            )?;
             return Ok(());
         }
         let label_num = self.label_map.len();
@@ -242,21 +280,16 @@ where
                     format!("{}_putret_x_{:b}", self.name, id_shifted)
                 }
                 .into();
-                builder
-                    .try_add_label(label)
-                    .map_err(|e| RoutineHandlerError::LabelError(self.name.to_string(), e))?;
+                self.b_label(builder, label)?;
                 let bit = (id_shifted & 1) != 0;
                 let rw = if bit { xxrw1 } else { xxrw0 };
                 if b + 1 == return_bits {
                     // if last stage then jump to routine.
-                    builder
-                        .try_add_instr((rw, rw, 1isize.into(), 1isize.into()).into())
-                        .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
-                    builder
-                        .try_add_instr(
-                            (xxb, xxb, self.name.clone().into(), self.name.clone().into()).into(),
-                        )
-                        .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()).into())?;
+                    self.b_instr(
+                        builder,
+                        (xxb, xxb, self.name.clone().into(), self.name.clone().into()).into(),
+                    )?;
                 } else {
                     // if not last bit then jump to state in next stage.
                     let label: Label = if level != return_bits {
@@ -265,12 +298,11 @@ where
                         format!("{}_putret_x_{:b}", self.name, id_shifted)
                     }
                     .into();
-                    builder
-                        .try_add_instr((rw, rw, 1isize.into(), 1isize.into()).into())
-                        .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
-                    builder
-                        .try_add_instr((xxb, xxb, label.clone().into(), label.into()).into())
-                        .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()).into())?;
+                    self.b_instr(
+                        builder,
+                        (xxb, xxb, label.clone().into(), label.into()).into(),
+                    )?;
                 }
             }
         }
@@ -293,21 +325,18 @@ where
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
         assert!(!self.label_map.is_empty());
-        builder
-            .try_add_label(format!("{}_return", self.name))
-            .map_err(|e| RoutineHandlerError::LabelError(self.name.to_string(), e))?;
+        self.b_label(builder, format!("{}_return", self.name))?;
         if return_bits == 0 {
-            builder
-                .try_add_instr(
-                    (
-                        MINF_MR,
-                        MINF_MR,
-                        self.labels[0].clone().into(),
-                        self.labels[0].clone().into(),
-                    )
-                        .into(),
+            self.b_instr(
+                builder,
+                (
+                    MINF_MR,
+                    MINF_MR,
+                    self.labels[0].clone().into(),
+                    self.labels[0].clone().into(),
                 )
-                .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+                    .into(),
+            )?;
             return Ok(());
         }
         let (xxrf, xxb) = if self.temp_buffer {
@@ -316,12 +345,8 @@ where
             (MINF_MARF, MINF_MAB)
         };
         let label_num = self.label_map.len();
-        builder
-            .try_add_instr((xxrf, xxrf, 1isize.into(), 1isize.into()).into())
-            .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
-        builder
-            .try_add_instr((xxrf, xxrf, 1isize.into(), 1isize.into()).into())
-            .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+        self.b_instr(builder, (xxrf, xxrf, 1isize.into(), 1isize.into()).into())?;
+        self.b_instr(builder, (xxrf, xxrf, 1isize.into(), 1isize.into()).into())?;
         for b in (0..return_bits).rev() {
             // id_shifted - shifted id by (b + 1) bits right.
             for id_shifted in 0..((label_num + ((1 << (b + 1)) - 1)) >> (b + 1)) {
@@ -329,9 +354,7 @@ where
                 // level - reversed bit
                 let level = return_bits - b - 1;
                 let root_name = format!("{}_return_id_{1}_{2:01$b}", self.name, level, id_shifted);
-                builder
-                    .try_add_label(root_name.into())
-                    .map_err(|e| RoutineHandlerError::LabelError(self.name.to_string(), e))?;
+                self.b_label(builder, root_name.into())?;
                 let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
                 if b != 0 {
                     // if not last stage then jump to next state in next stage.
@@ -342,72 +365,37 @@ where
                         (id_shifted << 1)
                     )
                     .into();
-                    if (id_shifted << 1) + 1 < label_num_shifted_2 {
-                        let child1_name: Label = format!(
+                    let child1_name = if (id_shifted << 1) + 1 < label_num_shifted_2 {
+                        format!(
                             "{}_return_id_{1}_{2:01$b}",
                             self.name,
                             level + 1,
                             (id_shifted << 1) + 1
                         )
-                        .into();
-                        builder
-                            .try_add_instr(
-                                (
-                                    xxrf,
-                                    xxrf,
-                                    child0_name.clone().into(),
-                                    child1_name.clone().into(),
-                                )
-                                    .into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
+                        .into()
                     } else {
-                        builder
-                            .try_add_instr(
-                                (
-                                    xxrf,
-                                    xxrf,
-                                    child0_name.clone().into(),
-                                    child0_name.clone().into(),
-                                )
-                                    .into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
-                    }
+                        child0_name.clone()
+                    };
+                    self.b_instr(
+                        builder,
+                        (
+                            xxrf,
+                            xxrf,
+                            child0_name.clone().into(),
+                            child1_name.clone().into(),
+                        )
+                            .into(),
+                    )?;
                 } else {
-                    if id + 1 < label_num {
-                        builder
-                            .try_add_instr(
-                                (
-                                    xxb,
-                                    xxb,
-                                    self.labels[id].clone().into(),
-                                    self.labels[id + 1].clone().into(),
-                                )
-                                    .into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
+                    let next_label = if id + 1 < label_num {
+                        self.labels[id + 1].clone()
                     } else {
-                        builder
-                            .try_add_instr(
-                                (
-                                    xxb,
-                                    xxb,
-                                    self.labels[id].clone().into(),
-                                    self.labels[id].clone().into(),
-                                )
-                                    .into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
-                    }
+                        self.labels[id].clone()
+                    };
+                    self.b_instr(
+                        builder,
+                        (xxb, xxb, self.labels[id].clone().into(), next_label.into()).into(),
+                    )?;
                 }
             }
         }
@@ -430,21 +418,18 @@ where
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
         assert!(!self.label_map.is_empty());
-        builder
-            .try_add_label(format!("{}_return", self.name))
-            .map_err(|e| RoutineHandlerError::LabelError(self.name.to_string(), e))?;
+        self.b_label(builder, format!("{}_return", self.name))?;
         if return_bits == 0 {
-            builder
-                .try_add_instr(
-                    (
-                        MINF_MR,
-                        MINF_MR,
-                        self.labels[0].clone().into(),
-                        self.labels[0].clone().into(),
-                    )
-                        .into(),
+            self.b_instr(
+                builder,
+                (
+                    MINF_MR,
+                    MINF_MR,
+                    self.labels[0].clone().into(),
+                    self.labels[0].clone().into(),
                 )
-                .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+                    .into(),
+            )?;
             return Ok(());
         }
         let (xxr, xxb) = if self.temp_buffer {
@@ -453,21 +438,15 @@ where
             (MINF_MAR, MINF_MAB)
         };
         let label_num = self.label_map.len();
-        builder
-            .try_add_instr((xxb, xxb, 1isize.into(), 1isize.into()).into())
-            .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+        self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()).into())?;
         for b in (0..return_bits).rev() {
             for id_shifted in 0..((label_num + ((1 << (b + 1)) - 1)) >> (b + 1)) {
                 let id = id_shifted << (b + 1);
                 let level = return_bits - b - 1;
                 let root_name =
                     format!("{}_return_id_{1}_{2:01$b}", self.name, level, id_shifted).into();
-                builder
-                    .try_add_label(root_name)
-                    .map_err(|e| RoutineHandlerError::LabelError(self.name.to_string(), e))?;
-                builder
-                    .try_add_instr((xxr, xxr, 1isize.into(), 1isize.into()).into())
-                    .map_err(|e| RoutineHandlerError::BuilderError(self.name.to_string(), e))?;
+                self.b_label(builder, root_name)?;
+                self.b_instr(builder, (xxr, xxr, 1isize.into(), 1isize.into()).into())?;
                 let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
                 if b != 0 {
                     let child0_name: Label = format!(
@@ -477,66 +456,37 @@ where
                         (id_shifted << 1)
                     )
                     .into();
-                    if (id_shifted << 1) + 1 < label_num_shifted_2 {
-                        let child1_name: Label = format!(
+                    let child1_name = if (id_shifted << 1) + 1 < label_num_shifted_2 {
+                        format!(
                             "{}_return_id_{1}_{2:01$b}",
                             self.name,
                             level + 1,
                             (id_shifted << 1) + 1
                         )
-                        .into();
-                        builder
-                            .try_add_instr(
-                                (xxb, xxb, child0_name.into(), child1_name.into()).into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
+                        .into()
                     } else {
-                        builder
-                            .try_add_instr(
-                                (
-                                    xxb,
-                                    xxb,
-                                    child0_name.clone().into(),
-                                    child0_name.clone().into(),
-                                )
-                                    .into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
-                    }
+                        child0_name.clone()
+                    };
+                    self.b_instr(
+                        builder,
+                        (xxb, xxb, child0_name.into(), child1_name.into()).into(),
+                    )?;
                 } else {
-                    if id + 1 < label_num {
-                        builder
-                            .try_add_instr(
-                                (
-                                    MINF_MR,
-                                    MINF_MR,
-                                    self.labels[id].clone().into(),
-                                    self.labels[id + 1].clone().into(),
-                                )
-                                    .into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
+                    let next_label = if id + 1 < label_num {
+                        self.labels[id + 1].clone()
                     } else {
-                        builder
-                            .try_add_instr(
-                                (
-                                    MINF_MR,
-                                    MINF_MR,
-                                    self.labels[id].clone().into(),
-                                    self.labels[id].clone().into(),
-                                )
-                                    .into(),
-                            )
-                            .map_err(|e| {
-                                RoutineHandlerError::BuilderError(self.name.to_string(), e)
-                            })?;
-                    }
+                        self.labels[id].clone()
+                    };
+                    self.b_instr(
+                        builder,
+                        (
+                            MINF_MR,
+                            MINF_MR,
+                            self.labels[id].clone().into(),
+                            next_label.into(),
+                        )
+                            .into(),
+                    )?;
                 }
             }
         }
