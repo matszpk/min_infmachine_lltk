@@ -2,10 +2,6 @@ use super::*;
 
 use std::collections::{HashMap, HashSet};
 
-// TODO: Add following routines that processing code (in MinInfInstr).
-// 3. Deduplication subroutines level (if some paths can be coded as tree of calls).
-//    (it requires some resource to hold stack).
-
 fn remove_unused_instrs<Map, Idx>(
     code: Vec<MinInfInstr>,
     map: Map,
