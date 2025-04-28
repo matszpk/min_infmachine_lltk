@@ -1,7 +1,7 @@
 use min_infmachine_lltk::builder::*;
 use min_infmachine_lltk::*;
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 #[test]
 fn test_min_inf_builder() {
@@ -185,7 +185,7 @@ fn test_min_inf_builder_occurrence_label_map() {
     ));
     builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     assert_eq!(
-        HashMap::from_iter([
+        BTreeMap::from_iter([
             ("code1".to_string(), vec![(4, false), (9, false)]),
             ("code2".to_string(), vec![(4, true), (8, true)]),
         ]),

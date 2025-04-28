@@ -429,4 +429,5 @@ where
 }
 
 pub mod builder;
+pub mod routine;
 pub mod table_opt;

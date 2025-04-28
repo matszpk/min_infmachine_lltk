@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::convert::Infallible;
 use std::hash::Hash;
 
@@ -20,7 +20,7 @@ pub trait MinInfLabelTrait<Label> {
     fn try_add_label<L: Clone + Debug>(&mut self, label: L) -> Result<(), Self::Error>
     where
         Label: From<L>;
-    fn get_label_map(&self) -> &HashMap<Label, usize>;
+    fn get_label_map(&self) -> &BTreeMap<Label, usize>;
     fn l<L: Clone + Debug>(&mut self, label: L)
     where
         Self::Error: Debug,
@@ -416,14 +416,14 @@ where
 #[derive(Clone, Debug)]
 pub struct MinInfBuilder<Label, Instr> {
     code: Vec<Instr>,
-    label_map: HashMap<Label, usize>,
+    label_map: BTreeMap<Label, usize>,
 }
 
 impl<Label, Instr> MinInfBuilder<Label, Instr> {
     pub fn new() -> Self {
         Self {
             code: vec![],
-            label_map: HashMap::new(),
+            label_map: BTreeMap::new(),
         }
     }
 }
@@ -447,7 +447,7 @@ pub enum MinInfLabelError<Label> {
 
 impl<Label, Instr> MinInfLabelTrait<Label> for MinInfBuilder<Label, Instr>
 where
-    Label: Clone + Debug + PartialEq + Eq + Hash,
+    Label: Clone + Debug + PartialEq + Eq + Ord,
 {
     type Error = MinInfLabelError<Label>;
 
@@ -464,7 +464,7 @@ where
         }
         Ok(())
     }
-    fn get_label_map(&self) -> &HashMap<Label, usize> {
+    fn get_label_map(&self) -> &BTreeMap<Label, usize> {
         &self.label_map
     }
 }
@@ -550,7 +550,7 @@ pub enum MinInfBuilderJoinError<Label> {
 
 impl<Label, Instr> MinInfJoinTrait for MinInfBuilder<Label, Instr>
 where
-    Label: Clone + Hash + PartialEq + Eq + Debug,
+    Label: Clone + Debug + PartialEq + Eq + Ord,
 {
     type Error = MinInfBuilderJoinError<Label>;
 
@@ -573,13 +573,13 @@ where
 
 pub fn exact_label_occurrence_map<Builder, Label, Instr>(
     builder: &Builder,
-) -> HashMap<Label, Vec<MinInfPos>>
+) -> BTreeMap<Label, Vec<MinInfPos>>
 where
     Builder: MinInfLabelTrait<Label> + MinInfCodeTrait<Label, Instr>,
     Label: Clone + Debug + PartialEq + Eq + Hash + PartialOrd + Ord + ToString,
     Instr: MinInfBuildInstrTrait<Label>,
 {
-    let mut occur_map = HashMap::<Label, Vec<MinInfPos>>::new();
+    let mut occur_map = BTreeMap::<Label, Vec<MinInfPos>>::new();
     for (i, instr) in builder.get_code().iter().enumerate() {
         let next_fr0 = instr.get_next_fr0();
         let next_fr1 = instr.get_next_fr1();
@@ -1633,7 +1633,7 @@ where
         self.builder.try_add_label(label)
     }
 
-    fn get_label_map(&self) -> &HashMap<Label, usize> {
+    fn get_label_map(&self) -> &BTreeMap<Label, usize> {
         self.builder.get_label_map()
     }
 }
