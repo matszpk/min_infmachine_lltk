@@ -1,0 +1,8 @@
+[package]
+name = "min_infmachine_lltk"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+thiserror = "1.0"
+gate_calc_log_bits = "0.1.0"
