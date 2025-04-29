@@ -3,6 +3,8 @@ use crate::*;
 
 use std::collections::HashMap;
 
+// IMPORTANT INFO: RoutineHandler and IndirectJumpHandler just zeroing data after reading.
+
 #[derive(Clone, Debug)]
 pub struct RoutineHandler<Label> {
     name: Label,
@@ -112,52 +114,10 @@ where
         format!("{}_return", self.name).into()
     }
 
-    // Install routines to process return mem_address or temp_buffer in backward.
+    // Install routines to process return mem_address or temp_buffer in backward/forward.
     // Return id used to determine return state will be stored before
-    // current positon of MA/TB. Return id will be read in forward direction.
+    // current positon of MA/TB. Return id will be read in forward/backward direction.
     // After reading return id MA/TB will be after return_address.
-    fn try_install_return_backward<Builder, Instr>(
-        self,
-        return_bits: usize,
-        builder: &mut Builder,
-    ) -> Result<
-        (),
-        RoutineHandlerError<
-            <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
-        >,
-    >
-    where
-        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
-        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
-    {
-        self.try_install_put_return(return_bits, builder)?;
-        self.try_install_return_return_backward(return_bits, builder)
-    }
-
-    // Install routines to process return for mem_address or temp_buffer in forward.
-    // Return id used to determine return state will be stored after
-    // current positon of MA/TB. Return id will be read in backward direction.
-    // After reading return id MA/TB address will be before return_address.
-    fn try_install_return_forward<Builder, Instr>(
-        self,
-        return_bits: usize,
-        builder: &mut Builder,
-    ) -> Result<
-        (),
-        RoutineHandlerError<
-            <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
-        >,
-    >
-    where
-        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
-        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
-    {
-        self.try_install_put_return(return_bits, builder)?;
-        self.try_install_return_return_forward(return_bits, builder)
-    }
-
     pub fn try_install_return<Builder, Instr>(
         self,
         return_bits: Option<usize>,
@@ -176,11 +136,8 @@ where
         let return_bits = return_bits.unwrap_or(calc_log_bits(self.label_map.len()));
         assert!(return_bits <= (usize::BITS as usize));
         assert!((1usize << return_bits) >= self.label_map.len());
-        if !self.forward {
-            self.try_install_return_backward(return_bits, builder)
-        } else {
-            self.try_install_return_forward(return_bits, builder)
-        }
+        self.try_install_put_return(return_bits, builder)?;
+        self.try_install_return_return(return_bits, builder)
     }
 
     pub fn install_return<Builder, Instr>(self, return_bits: Option<usize>, builder: &mut Builder)
@@ -324,7 +281,7 @@ where
         Ok(())
     }
 
-    fn try_install_return_return_backward<Builder, Instr>(
+    fn try_install_return_return<Builder, Instr>(
         &self,
         return_bits: usize,
         builder: &mut Builder,
@@ -354,103 +311,10 @@ where
             )?;
             return Ok(());
         }
-        let (xxrf, xxb) = if self.temp_buffer {
-            (MINF_TBRF, MINF_TBB)
+        let (xxrw0, xxb) = if self.temp_buffer {
+            (MINF_TBRW0, if self.forward { MINF_TBB } else { MINF_TBRF })
         } else {
-            (MINF_MARF, MINF_MAB)
-        };
-        let label_num = self.label_map.len();
-        self.b_instr(builder, (xxrf, xxrf, 1isize.into(), 1isize.into()).into())?;
-        self.b_instr(builder, (xxrf, xxrf, 1isize.into(), 1isize.into()).into())?;
-        for b in (0..return_bits).rev() {
-            // id_shifted - shifted id by (b + 1) bits right.
-            for id_shifted in 0..((label_num + ((1 << (b + 1)) - 1)) >> (b + 1)) {
-                let id = id_shifted << (b + 1);
-                // level - reversed bit
-                let level = return_bits - b - 1;
-                let root_name = format!("{}_return_id_{1}_{2:01$b}", self.name, level, id_shifted);
-                self.b_label(builder, root_name.into())?;
-                let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
-                if b != 0 {
-                    // if not last stage then jump to next state in next stage.
-                    let child0_name: Label = format!(
-                        "{}_return_id_{1}_{2:01$b}",
-                        self.name,
-                        level + 1,
-                        (id_shifted << 1)
-                    )
-                    .into();
-                    let child1_name = if (id_shifted << 1) + 1 < label_num_shifted_2 {
-                        format!(
-                            "{}_return_id_{1}_{2:01$b}",
-                            self.name,
-                            level + 1,
-                            (id_shifted << 1) + 1
-                        )
-                        .into()
-                    } else {
-                        child0_name.clone()
-                    };
-                    self.b_instr(
-                        builder,
-                        (
-                            xxrf,
-                            xxrf,
-                            child0_name.clone().into(),
-                            child1_name.clone().into(),
-                        )
-                            .into(),
-                    )?;
-                } else {
-                    let next_label = if id + 1 < label_num {
-                        self.labels[id + 1].clone()
-                    } else {
-                        self.labels[id].clone()
-                    };
-                    self.b_instr(
-                        builder,
-                        (xxb, xxb, self.labels[id].clone().into(), next_label.into()).into(),
-                    )?;
-                }
-            }
-        }
-        Ok(())
-    }
-
-    fn try_install_return_return_forward<Builder, Instr>(
-        &self,
-        return_bits: usize,
-        builder: &mut Builder,
-    ) -> Result<
-        (),
-        RoutineHandlerError<
-            <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
-        >,
-    >
-    where
-        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
-        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
-    {
-        assert!(!self.label_map.is_empty());
-        self.b_label(builder, format!("{}_return", self.name))?;
-        if return_bits == 0 {
-            self.b_instr(
-                builder,
-                (
-                    MINF_MR,
-                    MINF_MR,
-                    self.labels[0].clone().into(),
-                    self.labels[0].clone().into(),
-                )
-                    .into(),
-            )?;
-            return Ok(());
-        }
-        let (xxr, xxb) = if self.temp_buffer {
-            (MINF_TBR, MINF_TBB)
-        } else {
-            (MINF_MAR, MINF_MAB)
+            (MINF_MARW0, if self.forward { MINF_MAB } else { MINF_MARF })
         };
         let label_num = self.label_map.len();
         self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()).into())?;
@@ -461,7 +325,7 @@ where
                 let root_name =
                     format!("{}_return_id_{1}_{2:01$b}", self.name, level, id_shifted).into();
                 self.b_label(builder, root_name)?;
-                self.b_instr(builder, (xxr, xxr, 1isize.into(), 1isize.into()).into())?;
+                self.b_instr(builder, (xxrw0, xxrw0, 1isize.into(), 1isize.into()).into())?;
                 let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
                 if b != 0 {
                     let child0_name: Label = format!(
@@ -1163,10 +1027,10 @@ where
             )?;
             return Ok(());
         }
-        let (xxr, xxb) = if self.temp_buffer {
-            (MINF_TBR, MINF_TBB)
+        let (xxrw0, xxb) = if self.temp_buffer {
+            (MINF_TBRW0, MINF_TBB)
         } else {
-            (MINF_MAR, MINF_MAB)
+            (MINF_MARW0, MINF_MAB)
         };
         let label_num = self.labels.len();
         self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()).into())?;
@@ -1177,7 +1041,7 @@ where
                 let root_name =
                     format!("{}_indjump_id_{1}_{2:01$b}", self.name, level, id_shifted).into();
                 self.b_label(builder, root_name)?;
-                self.b_instr(builder, (xxr, xxr, 1isize.into(), 1isize.into()).into())?;
+                self.b_instr(builder, (xxrw0, xxrw0, 1isize.into(), 1isize.into()).into())?;
                 let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
                 if b != 0 {
                     let child0_name: Label = format!(
