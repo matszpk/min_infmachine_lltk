@@ -174,6 +174,8 @@ where
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
         let return_bits = return_bits.unwrap_or(calc_log_bits(self.label_map.len()));
+        assert!(return_bits <= (usize::BITS as usize));
+        assert!((1usize << return_bits) >= self.label_map.len());
         if !self.forward {
             self.try_install_return_backward(return_bits, builder)
         } else {
@@ -853,6 +855,14 @@ pub fn routine_call_2<Builder, Label, Instr>(
 }
 
 // DataHandler
+
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum DataHandlerError<LAE, BAE> {
+    #[error("DataHandler {0}: LabelError {1}")]
+    LabelError(String, LAE),
+    #[error("DataHandler {0}: BuilderError {1}")]
+    BuilderError(String, BAE),
+}
 
 #[derive(Clone, Debug)]
 pub struct DataHandler<Label> {
