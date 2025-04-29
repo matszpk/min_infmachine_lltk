@@ -24,8 +24,6 @@ pub enum RoutineHandlerSimpleError {
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RoutineHandlerError<LAE, BAE> {
-    #[error("RoutineHandler {0}: Label {1} already exists")]
-    LabelAlreadyExists(String, String),
     #[error("RoutineHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
     #[error("RoutineHandler {0}: BuilderError {1}")]
@@ -909,11 +907,46 @@ where
         self.data_jump(data)
     }
 
-    // pub fn install_data(self, builder: &mut Builder) {
-    //     if self.temp_buffer {
-    //         self.install_data_temp_buffer(builder);
-    //     } else {
-    //         self.install_data_mem_address(builder);
+    // pub fn try_install_data(self, builder: &mut Builder) {
+    //     if self.data_bits == 0 {
+    //         ct.mem_read_jump(self.name.clone().into());
+    //         return;
     //     }
+    //     let mut values = self.values.clone();
+    //     for level in (0..self.data_bits).rev() {
+    //         for (id_shifted, used) in values.iter().enumerate() {
+    //             if *used {
+    //                 let label = format!(
+    //                     "{}_putdata_{1}_{2:01$b}",
+    //                     self.name,
+    //                     level + 1,
+    //                     id_shifted
+    //                 );
+    //                 ct.label_debug(&label, None);
+    //                 let bit = (id_shifted & 1) != 0;
+    //                 if level == 0 {
+    //                     // if last stage then jump to routine.
+    //                     ct.$read_write(&bit.into());
+    //                     ct.$move_jump(self.jump.clone());
+    //                 } else {
+    //                     // if not last bit then jump to state in next stage.
+    //                     let label = format!(
+    //                         "{}_putdata_{1}_{2:01$b}",
+    //                         self.name,
+    //                         level,
+    //                         id_shifted >> 1
+    //                     );
+    //                     ct.$read_write(&bit.into());
+    //                     ct.$move_jump(label.into());
+    //                 }
+    //             }
+    //         }
+    //         values = values.chunks(2).map(|v| v[0] | v[1]).collect::<Vec<_>>();
+    //     }
+    //     // if self.temp_buffer {
+    //     //     self.install_data_temp_buffer(builder);
+    //     // } else {
+    //     //     self.install_data_mem_address(builder);
+    //     // }
     // }
 }
