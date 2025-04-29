@@ -509,6 +509,136 @@ where
     }
 }
 
+pub fn try_routine_call<Builder, Label, Instr>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    let ret_label = format!("{}_after_ret_{}", rh.name, rh.label_map.len());
+    rh.add_label(&ret_label, ret_label.clone().into());
+    rh.b_instr(
+        builder,
+        (
+            func_fr0,
+            func_fr1,
+            rh.jump_to_call(&ret_label).into(),
+            rh.jump_to_call(&ret_label).into(),
+        )
+            .into(),
+    )?;
+    rh.b_label(builder, ret_label.clone())?;
+    Ok(())
+}
+
+pub fn try_routine_call_fr0<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+    rel: IntoRel,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+{
+    let ret_label = format!("{}_after_ret_{}", rh.name, rh.label_map.len());
+    rh.add_label(&ret_label, ret_label.clone().into());
+    rh.b_instr(
+        builder,
+        (func_fr0, func_fr1, rh.jump_to_call(&ret_label), rel).into(),
+    )?;
+    rh.b_label(builder, ret_label.clone())?;
+    Ok(())
+}
+
+pub fn try_routine_call_fr1<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+    rel: IntoRel,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+{
+    let ret_label = format!("{}_after_ret_{}", rh.name, rh.label_map.len());
+    rh.add_label(&ret_label, ret_label.clone().into());
+    rh.b_instr(
+        builder,
+        (func_fr0, func_fr1, rel, rh.jump_to_call(&ret_label)).into(),
+    )?;
+    rh.b_label(builder, ret_label.clone())?;
+    Ok(())
+}
+
+pub fn try_routine_call_2<Builder, Label, Instr>(
+    rh_fr0: &mut RoutineHandler<Label>,
+    rh_fr1: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    let ret_label_fr0 = format!("{}_after_ret_{}", rh_fr0.name, rh_fr0.label_map.len());
+    let ret_label_fr1 = format!("{}_after_ret_{}", rh_fr1.name, rh_fr1.label_map.len());
+    rh_fr0.add_label(&ret_label_fr0, ret_label_fr1.clone().into());
+    rh_fr1.add_label(&ret_label_fr1, ret_label_fr1.clone().into());
+    rh_fr0.b_instr(
+        builder,
+        (
+            func_fr0,
+            func_fr1,
+            rh_fr0.jump_to_call(&ret_label_fr0).into(),
+            rh_fr1.jump_to_call(&ret_label_fr1).into(),
+        )
+            .into(),
+    )?;
+    rh_fr0.b_label(builder, ret_label_fr0.clone())?;
+    rh_fr1.b_label(builder, ret_label_fr1.clone())?;
+    Ok(())
+}
+
 #[derive(Clone, Debug)]
 pub struct DataHandler<Label> {
     name: Label,
