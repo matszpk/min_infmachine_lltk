@@ -917,46 +917,117 @@ where
         self.data_jump(data)
     }
 
-    // pub fn try_install_data(self, builder: &mut Builder) {
-    //     if self.data_bits == 0 {
-    //         ct.mem_read_jump(self.name.clone().into());
-    //         return;
-    //     }
-    //     let mut values = self.values.clone();
-    //     for level in (0..self.data_bits).rev() {
-    //         for (id_shifted, used) in values.iter().enumerate() {
-    //             if *used {
-    //                 let label = format!(
-    //                     "{}_putdata_{1}_{2:01$b}",
-    //                     self.name,
-    //                     level + 1,
-    //                     id_shifted
-    //                 );
-    //                 ct.label_debug(&label, None);
-    //                 let bit = (id_shifted & 1) != 0;
-    //                 if level == 0 {
-    //                     // if last stage then jump to routine.
-    //                     ct.$read_write(&bit.into());
-    //                     ct.$move_jump(self.jump.clone());
-    //                 } else {
-    //                     // if not last bit then jump to state in next stage.
-    //                     let label = format!(
-    //                         "{}_putdata_{1}_{2:01$b}",
-    //                         self.name,
-    //                         level,
-    //                         id_shifted >> 1
-    //                     );
-    //                     ct.$read_write(&bit.into());
-    //                     ct.$move_jump(label.into());
-    //                 }
-    //             }
-    //         }
-    //         values = values.chunks(2).map(|v| v[0] | v[1]).collect::<Vec<_>>();
-    //     }
-    //     // if self.temp_buffer {
-    //     //     self.install_data_temp_buffer(builder);
-    //     // } else {
-    //     //     self.install_data_mem_address(builder);
-    //     // }
-    // }
+    #[inline]
+    fn b_label<Builder, Instr, L>(
+        &self,
+        builder: &mut Builder,
+        label: L,
+    ) -> Result<
+        (),
+        DataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        L: Clone + Debug,
+        Label: From<L>,
+    {
+        builder
+            .try_add_label(label)
+            .map_err(|e| DataHandlerError::LabelError(self.name.to_string(), e))
+    }
+
+    #[inline]
+    fn b_instr<Builder, Instr>(
+        &self,
+        builder: &mut Builder,
+        instr: Instr,
+    ) -> Result<
+        (),
+        DataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    {
+        builder
+            .try_add_instr(instr)
+            .map_err(|e| DataHandlerError::BuilderError(self.name.to_string(), e))
+    }
+
+    pub fn try_install_data<Builder, Instr>(
+        self,
+        builder: &mut Builder,
+    ) -> Result<
+        (),
+        DataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<Label>,
+    {
+        if self.data_bits == 0 {
+            self.b_instr(
+                builder,
+                (
+                    MINF_MR,
+                    MINF_MR,
+                    self.name.clone().into(),
+                    self.name.clone().into(),
+                )
+                    .into(),
+            )?;
+            return Ok(());
+        }
+        let (xxrw0, xxrw1, xxmv) = if self.temp_buffer {
+            (MINF_TBRW0, MINF_TBRW1, MINF_TBRF)
+        } else {
+            (MINF_MARW0, MINF_MARW1, MINF_MARF)
+        };
+        let mut values = self.values.clone();
+        for level in (0..self.data_bits).rev() {
+            for (id_shifted, used) in values.iter().enumerate() {
+                if *used {
+                    let label =
+                        format!("{}_putdata_{1}_{2:01$b}", self.name, level + 1, id_shifted);
+                    self.b_label(builder, label.into())?;
+                    let bit = (id_shifted & 1) != 0;
+                    let rw = if bit { xxrw1 } else { xxrw0 };
+                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()).into())?;
+                    if level == 0 {
+                        // if last stage then jump to routine.
+                        self.b_instr(
+                            builder,
+                            (
+                                xxmv,
+                                xxmv,
+                                self.jump.clone().into(),
+                                self.jump.clone().into(),
+                            )
+                                .into(),
+                        )?;
+                    } else {
+                        // if not last bit then jump to state in next stage.
+                        let label: Label =
+                            format!("{}_putdata_{1}_{2:01$b}", self.name, level, id_shifted >> 1)
+                                .into();
+                        self.b_instr(
+                            builder,
+                            (xxmv, xxmv, label.clone().into(), label.clone().into()).into(),
+                        )?;
+                    }
+                }
+            }
+            values = values.chunks(2).map(|v| v[0] | v[1]).collect::<Vec<_>>();
+        }
+        Ok(())
+    }
 }
