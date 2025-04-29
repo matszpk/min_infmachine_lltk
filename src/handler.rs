@@ -509,6 +509,26 @@ where
     }
 }
 
+pub fn try_routine_call_01<Builder, Label, Instr>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    try_routine_call(rh, builder, func, func)
+}
+
 pub fn try_routine_call<Builder, Label, Instr>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -543,6 +563,27 @@ where
     Ok(())
 }
 
+pub fn try_routine_call_fr0_01<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+    rel: IntoRel,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+{
+    try_routine_call_fr0(rh, builder, func, func, rel)
+}
+
 pub fn try_routine_call_fr0<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -572,6 +613,27 @@ where
     Ok(())
 }
 
+pub fn try_routine_call_fr1_01<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+    rel: IntoRel,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+{
+    try_routine_call_fr1(rh, builder, func, func, rel)
+}
+
 pub fn try_routine_call_fr1<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -599,6 +661,27 @@ where
     )?;
     rh.b_label(builder, ret_label.clone())?;
     Ok(())
+}
+
+pub fn try_routine_call_2_01<Builder, Label, Instr>(
+    rh_fr0: &mut RoutineHandler<Label>,
+    rh_fr1: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    try_routine_call_2(rh_fr0, rh_fr1, builder, func, func)
 }
 
 pub fn try_routine_call_2<Builder, Label, Instr>(
@@ -638,6 +721,140 @@ where
     rh_fr1.b_label(builder, ret_label_fr1.clone())?;
     Ok(())
 }
+
+//
+
+pub fn routine_call_01<Builder, Label, Instr>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_01(rh, builder, func).unwrap();
+}
+
+pub fn routine_call<Builder, Label, Instr>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call(rh, builder, func_fr0, func_fr1).unwrap();
+}
+
+pub fn routine_call_fr0_01<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+    rel: IntoRel,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_fr0_01(rh, builder, func, rel).unwrap();
+}
+
+pub fn routine_call_fr0<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+    rel: IntoRel,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_fr0(rh, builder, func_fr0, func_fr1, rel).unwrap()
+}
+
+pub fn routine_call_fr1_01<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+    rel: IntoRel,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_fr1_01(rh, builder, func, rel).unwrap()
+}
+
+pub fn routine_call_fr1<Builder, Label, Instr, IntoRel>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+    rel: IntoRel,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+    MinInfRel<Label>: From<Label> + From<IntoRel>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_fr1(rh, builder, func_fr0, func_fr1, rel).unwrap()
+}
+
+pub fn routine_call_2_01<Builder, Label, Instr>(
+    rh_fr0: &mut RoutineHandler<Label>,
+    rh_fr1: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_2_01(rh_fr0, rh_fr1, builder, func).unwrap()
+}
+
+pub fn routine_call_2<Builder, Label, Instr>(
+    rh_fr0: &mut RoutineHandler<Label>,
+    rh_fr1: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_2(rh_fr0, rh_fr1, builder, func_fr0, func_fr1).unwrap()
+}
+
+// DataHandler
 
 #[derive(Clone, Debug)]
 pub struct DataHandler<Label> {
