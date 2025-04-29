@@ -190,7 +190,7 @@ where
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install_return(return_bits, builder).unwrap()
+        self.try_install_return(return_bits, builder).unwrap();
     }
 
     #[inline]
@@ -785,7 +785,7 @@ pub fn routine_call_fr0<Builder, Label, Instr, IntoRel>(
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
     <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
 {
-    try_routine_call_fr0(rh, builder, func_fr0, func_fr1, rel).unwrap()
+    try_routine_call_fr0(rh, builder, func_fr0, func_fr1, rel).unwrap();
 }
 
 pub fn routine_call_fr1_01<Builder, Label, Instr, IntoRel>(
@@ -801,7 +801,7 @@ pub fn routine_call_fr1_01<Builder, Label, Instr, IntoRel>(
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
     <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
 {
-    try_routine_call_fr1_01(rh, builder, func, rel).unwrap()
+    try_routine_call_fr1_01(rh, builder, func, rel).unwrap();
 }
 
 pub fn routine_call_fr1<Builder, Label, Instr, IntoRel>(
@@ -818,7 +818,7 @@ pub fn routine_call_fr1<Builder, Label, Instr, IntoRel>(
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
     <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
 {
-    try_routine_call_fr1(rh, builder, func_fr0, func_fr1, rel).unwrap()
+    try_routine_call_fr1(rh, builder, func_fr0, func_fr1, rel).unwrap();
 }
 
 pub fn routine_call_2_01<Builder, Label, Instr>(
@@ -834,7 +834,7 @@ pub fn routine_call_2_01<Builder, Label, Instr>(
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
     <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
 {
-    try_routine_call_2_01(rh_fr0, rh_fr1, builder, func).unwrap()
+    try_routine_call_2_01(rh_fr0, rh_fr1, builder, func).unwrap();
 }
 
 pub fn routine_call_2<Builder, Label, Instr>(
@@ -851,7 +851,7 @@ pub fn routine_call_2<Builder, Label, Instr>(
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
     <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
 {
-    try_routine_call_2(rh_fr0, rh_fr1, builder, func_fr0, func_fr1).unwrap()
+    try_routine_call_2(rh_fr0, rh_fr1, builder, func_fr0, func_fr1).unwrap();
 }
 
 // DataHandler
@@ -1040,5 +1040,198 @@ where
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
         self.try_install_data(builder).unwrap();
+    }
+}
+
+// IndirectJumpHandler
+
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum IndirectJumpHandlerError<LAE, BAE> {
+    #[error("IndirectJumpHandler {0}: LabelError {1}")]
+    LabelError(String, LAE),
+    #[error("IndirectJumpHandler {0}: BuilderError {1}")]
+    BuilderError(String, BAE),
+}
+
+#[derive(Clone, Debug)]
+pub struct IndirectJumpHandler<Label> {
+    name: Label,
+    labels: Vec<Label>,
+    // temp_buffer - if true then temp_buffer else mem_address.
+    temp_buffer: bool,
+}
+
+impl<Label> IndirectJumpHandler<Label>
+where
+    Label: Clone + std::fmt::Display + From<String>,
+    MinInfRel<Label>: From<Label>,
+{
+    pub fn new<I: IntoIterator<Item = Label>>(name: &str, labels: I, temp_buffer: bool) -> Self {
+        Self {
+            name: name.to_string().into(),
+            labels: labels.into_iter().collect(),
+            temp_buffer,
+        }
+    }
+
+    pub fn name(&self) -> &Label {
+        &self.name
+    }
+
+    pub fn labels(&self) -> &[Label] {
+        &self.labels
+    }
+
+    pub fn temp_buffer(&self) -> bool {
+        self.temp_buffer
+    }
+
+    pub fn ind_jump(&mut self) -> Label {
+        format!("{}_indjump", self.name).into()
+    }
+
+    #[inline]
+    fn b_label<Builder, Instr, L>(
+        &self,
+        builder: &mut Builder,
+        label: L,
+    ) -> Result<
+        (),
+        IndirectJumpHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        L: Clone + Debug,
+        Label: From<L>,
+    {
+        builder
+            .try_add_label(label)
+            .map_err(|e| IndirectJumpHandlerError::LabelError(self.name.to_string(), e))
+    }
+
+    #[inline]
+    fn b_instr<Builder, Instr>(
+        &self,
+        builder: &mut Builder,
+        instr: Instr,
+    ) -> Result<
+        (),
+        IndirectJumpHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    {
+        builder
+            .try_add_instr(instr)
+            .map_err(|e| IndirectJumpHandlerError::BuilderError(self.name.to_string(), e))
+    }
+
+    pub fn try_install_jump<Builder, Instr>(
+        self,
+        builder: &mut Builder,
+    ) -> Result<
+        (),
+        IndirectJumpHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<Label>,
+    {
+        assert!(!self.labels.is_empty());
+        let jump_bits = calc_log_bits(self.labels.len());
+        self.b_label(builder, format!("{}_indjump", self.name))?;
+        if jump_bits == 0 {
+            self.b_instr(
+                builder,
+                (
+                    MINF_MR,
+                    MINF_MR,
+                    self.labels[0].clone().into(),
+                    self.labels[0].clone().into(),
+                )
+                    .into(),
+            )?;
+            return Ok(());
+        }
+        let (xxr, xxb) = if self.temp_buffer {
+            (MINF_TBR, MINF_TBB)
+        } else {
+            (MINF_MAR, MINF_MAB)
+        };
+        let label_num = self.labels.len();
+        self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()).into())?;
+        for b in (0..jump_bits).rev() {
+            for id_shifted in 0..((label_num + ((1 << (b + 1)) - 1)) >> (b + 1)) {
+                let id = id_shifted << (b + 1);
+                let level = jump_bits - b - 1;
+                let root_name =
+                    format!("{}_indjump_id_{1}_{2:01$b}", self.name, level, id_shifted).into();
+                self.b_label(builder, root_name)?;
+                self.b_instr(builder, (xxr, xxr, 1isize.into(), 1isize.into()).into())?;
+                let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
+                if b != 0 {
+                    let child0_name: Label = format!(
+                        "{}_indjump_id_{1}_{2:01$b}",
+                        self.name,
+                        level + 1,
+                        (id_shifted << 1)
+                    )
+                    .into();
+                    let child1_name = if (id_shifted << 1) + 1 < label_num_shifted_2 {
+                        format!(
+                            "{}_indjump_id_{1}_{2:01$b}",
+                            self.name,
+                            level + 1,
+                            (id_shifted << 1) + 1
+                        )
+                        .into()
+                    } else {
+                        child0_name.clone()
+                    };
+                    self.b_instr(
+                        builder,
+                        (xxb, xxb, child0_name.into(), child1_name.into()).into(),
+                    )?;
+                } else {
+                    let next_label = if id + 1 < label_num {
+                        self.labels[id + 1].clone()
+                    } else {
+                        self.labels[id].clone()
+                    };
+                    self.b_instr(
+                        builder,
+                        (
+                            MINF_MR,
+                            MINF_MR,
+                            self.labels[id].clone().into(),
+                            next_label.into(),
+                        )
+                            .into(),
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub fn install_jump<Builder, Instr>(self, builder: &mut Builder)
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<Label>,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+    {
+        self.try_install_jump(builder).unwrap();
     }
 }
