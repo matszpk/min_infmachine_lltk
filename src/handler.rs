@@ -950,7 +950,7 @@ where
         self.temp_buffer
     }
 
-    pub fn ind_jump(&mut self) -> Label {
+    pub fn ind_jump(&self) -> Label {
         format!("{}_indjump", self.name).into()
     }
 
@@ -1016,7 +1016,6 @@ where
         let jump_bits = jump_bits.unwrap_or(calc_log_bits(self.labels.len()));
         assert!(jump_bits <= (usize::BITS as usize));
         assert!((1usize << jump_bits) >= self.labels.len());
-        let jump_bits = calc_log_bits(self.labels.len());
         self.b_label(builder, format!("{}_indjump", self.name))?;
         if jump_bits == 0 {
             self.b_instr(

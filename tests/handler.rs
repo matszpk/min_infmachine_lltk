@@ -280,7 +280,7 @@ fn gen_return_handler_run_test(
 fn test_return_handler_run() {
     for temp_buffer in [false, true] {
         for forward in [false, true] {
-            for return_bits in 0..5 {
+            for return_bits in 0..6 {
                 for number in 1..=1 << return_bits {
                     for start in 0..number {
                         eprintln!(
@@ -369,4 +369,102 @@ fn test_data_handler() {
             0, 0, 0
         ]
     );
+}
+
+// return table and stop step
+fn gen_indirect_jump_handler_run_test(
+    jump_bits: usize,
+    number: usize,
+    temp_buffer: bool,
+    start: usize,
+) -> (MinInfMachine<usize>, usize) {
+    let mut builder = MISimpleBuilder::new();
+    for _ in 0..10 {
+        builder.i(MINF_TBRF.into());
+        builder.i(MINF_MARF.into());
+    }
+    let jump_handler = IndirectJumpHandler::<String>::new(
+        "myind0",
+        (0..number).map(|x| format!("target{}", x)),
+        temp_buffer,
+    );
+    // put indirect index
+    for i in 0..jump_bits {
+        let bit = ((start >> i) & 1) != 0;
+        if temp_buffer {
+            builder.i((if bit { MINF_TBRW1 } else { MINF_TBRW0 }).into());
+            builder.i(MINF_TBRF.into());
+        } else {
+            builder.i((if bit { MINF_MARW1 } else { MINF_MARW0 }).into());
+            builder.i(MINF_MARF.into());
+        }
+    }
+    builder.i((MINF_MR, jump_handler.ind_jump()).into());
+    for i in 0..number {
+        let tlabel = format!("target{}", i);
+        builder.l(&tlabel);
+        builder.i(MINF_MR.into());
+        builder.i(MINF_STOP.into());
+        if i == start {
+            builder.l("stop_step");
+        }
+    }
+    jump_handler.install_jump(Some(jump_bits), &mut builder);
+    builder.i(MINF_STOP.into());
+    let (code, labels) = builder.try_to_code().unwrap();
+    // eprintln!("Code: {:?}", code);
+    // eprintln!("CodeLen: {:?}", code.len());
+    let tbl = to_table(code);
+    // eprintln!("Labels: {:?}", labels);
+    // eprintln!("TBl: {:?}", tbl);
+    let stop_step = labels[labels
+        .binary_search_by_key(&"stop_step".to_string(), |(l, _)| l.clone())
+        .unwrap()]
+    .1;
+    (MinInfMachine::new_with_table(tbl).unwrap(), stop_step)
+}
+
+#[test]
+fn test_indirect_jump_handler_run() {
+    for temp_buffer in [false, true] {
+        for jump_bits in 0..6 {
+            for number in 1..=1 << jump_bits {
+                for start in 0..number {
+                    eprintln!("SSX {} {} {} {}", temp_buffer, jump_bits, number, start);
+                    let (mut machine, stop_step) =
+                        gen_indirect_jump_handler_run_test(jump_bits, number, temp_buffer, start);
+                    machine.execute();
+                    let state = machine
+                        .state()
+                        .into_iter()
+                        .enumerate()
+                        .fold(0, |a, (b, v)| a | (usize::from(*v) << b));
+                    if temp_buffer {
+                        assert_eq!(
+                            10, machine.temp_buffer_pos,
+                            "{} {} {} {}",
+                            temp_buffer, jump_bits, number, start
+                        );
+                        assert!((machine.temp_buffer.iter().all(|x| *x == 0)));
+                    } else {
+                        assert_eq!(
+                            10, machine.mem_address_pos,
+                            "{} {} {} {}",
+                            temp_buffer, jump_bits, number, start
+                        );
+                        assert!((machine.mem_address.iter().all(|x| *x == 0)));
+                    }
+                    eprintln!(
+                        "SS {} {} {} {}: {} {}",
+                        temp_buffer, jump_bits, number, start, state, stop_step
+                    );
+                    assert_eq!(
+                        state, stop_step,
+                        "{} {} {} {}",
+                        temp_buffer, jump_bits, number, start
+                    );
+                }
+            }
+        }
+    }
 }
