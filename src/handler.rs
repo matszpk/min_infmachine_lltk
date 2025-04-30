@@ -26,6 +26,12 @@ pub enum RoutineHandlerSimpleError {
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RoutineHandlerError<LAE, BAE> {
+    #[error("RoutineHandler {0}: ReturnBits over usize length")]
+    ReturnBitsOverLength(String),
+    #[error("RoutineHandler {0}: ReturnBits too small to hold {1} returns")]
+    ReturnBitsTooSmall(String, usize),
+    #[error("RoutineHandler {0}: No returns")]
+    NoReturns(String),
     #[error("RoutineHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
     #[error("RoutineHandler {0}: BuilderError {1}")]
@@ -134,8 +140,20 @@ where
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
         let return_bits = return_bits.unwrap_or(calc_log_bits(self.label_map.len()));
-        assert!(return_bits <= (usize::BITS as usize));
-        assert!((1usize << return_bits) >= self.label_map.len());
+        if !(return_bits <= (usize::BITS as usize)) {
+            return Err(RoutineHandlerError::ReturnBitsOverLength(
+                self.name.to_string(),
+            ));
+        }
+        if !((1usize << return_bits) >= self.label_map.len()) {
+            return Err(RoutineHandlerError::ReturnBitsTooSmall(
+                self.name.to_string(),
+                self.label_map.len(),
+            ));
+        }
+        if self.label_map.is_empty() {
+            return Err(RoutineHandlerError::NoReturns(self.name.to_string()));
+        }
         self.try_install_put_return(return_bits, builder)?;
         self.try_install_return_return(return_bits, builder)
     }
@@ -207,7 +225,6 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
-        assert!(!self.label_map.is_empty());
         let (xxb, xxrw0, xxrw1) = if self.temp_buffer {
             (
                 if self.forward { MINF_TBRF } else { MINF_TBB },
@@ -296,7 +313,6 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
-        assert!(!self.label_map.is_empty());
         self.b_label(builder, format!("{}_return", self.name))?;
         if return_bits == 0 {
             self.b_instr(
@@ -911,6 +927,12 @@ where
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum IndirectJumpHandlerError<LAE, BAE> {
+    #[error("IndirectJumpHandler {0}: JumpBits over usize length")]
+    JumpBitsOverLength(String),
+    #[error("IndirectJumpHandler {0}: JumpBits too small to hold {1} jumps")]
+    JumpBitsTooSmall(String, usize),
+    #[error("IndirectJumpHandler {0}: No jumps")]
+    NoJumps(String),
     #[error("IndirectJumpHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
     #[error("IndirectJumpHandler {0}: BuilderError {1}")]
@@ -1012,10 +1034,24 @@ where
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
         MinInfRel<Label>: From<Label>,
     {
-        assert!(!self.labels.is_empty());
         let jump_bits = jump_bits.unwrap_or(calc_log_bits(self.labels.len()));
+        if !(jump_bits <= (usize::BITS as usize)) {
+            return Err(IndirectJumpHandlerError::JumpBitsOverLength(
+                self.name.to_string(),
+            ));
+        }
+        if !((1usize << jump_bits) >= self.labels.len()) {
+            return Err(IndirectJumpHandlerError::JumpBitsTooSmall(
+                self.name.to_string(),
+                self.labels.len(),
+            ));
+        }
+        if self.labels.is_empty() {
+            return Err(IndirectJumpHandlerError::NoJumps(self.name.to_string()));
+        }
         assert!(jump_bits <= (usize::BITS as usize));
         assert!((1usize << jump_bits) >= self.labels.len());
+        assert!(!self.labels.is_empty());
         self.b_label(builder, format!("{}_indjump", self.name))?;
         if jump_bits == 0 {
             self.b_instr(
