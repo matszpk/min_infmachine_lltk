@@ -998,6 +998,7 @@ where
 
     pub fn try_install_jump<Builder, Instr>(
         self,
+        jump_bits: Option<usize>,
         builder: &mut Builder,
     ) -> Result<
         (),
@@ -1012,6 +1013,9 @@ where
         MinInfRel<Label>: From<Label>,
     {
         assert!(!self.labels.is_empty());
+        let jump_bits = jump_bits.unwrap_or(calc_log_bits(self.labels.len()));
+        assert!(jump_bits <= (usize::BITS as usize));
+        assert!((1usize << jump_bits) >= self.labels.len());
         let jump_bits = calc_log_bits(self.labels.len());
         self.b_label(builder, format!("{}_indjump", self.name))?;
         if jump_bits == 0 {
@@ -1088,7 +1092,7 @@ where
         Ok(())
     }
 
-    pub fn install_jump<Builder, Instr>(self, builder: &mut Builder)
+    pub fn install_jump<Builder, Instr>(self, jump_bits: Option<usize>, builder: &mut Builder)
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
@@ -1096,6 +1100,6 @@ where
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install_jump(builder).unwrap();
+        self.try_install_jump(jump_bits, builder).unwrap();
     }
 }
