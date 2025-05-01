@@ -30,8 +30,6 @@ pub enum RoutineHandlerError<LAE, BAE> {
     ReturnBitsOverLength(String),
     #[error("RoutineHandler {0}: ReturnBits too small to hold {1} returns")]
     ReturnBitsTooSmall(String, usize),
-    #[error("RoutineHandler {0}: No returns")]
-    NoReturns(String),
     #[error("RoutineHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
     #[error("RoutineHandler {0}: BuilderError {1}")]
@@ -151,9 +149,6 @@ where
                 self.label_map.len(),
             ));
         }
-        if self.label_map.is_empty() {
-            return Err(RoutineHandlerError::NoReturns(self.name.to_string()));
-        }
         self.try_install_put_return(return_bits, builder)?;
         self.try_install_return_return(return_bits, builder)
     }
@@ -225,6 +220,9 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
+        if self.label_map.is_empty() {
+            return Ok(());
+        }
         let (xxb, xxrw0, xxrw1) = if self.temp_buffer {
             (
                 if self.forward { MINF_TBRF } else { MINF_TBB },
@@ -313,6 +311,10 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
+        if self.label_map.is_empty() {
+            self.b_label(builder, format!("{}_return", self.name))?;
+            return Ok(());
+        }
         self.b_label(builder, format!("{}_return", self.name))?;
         if return_bits == 0 {
             self.b_instr(

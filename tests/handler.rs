@@ -239,7 +239,7 @@ fn gen_return_handler_run_test(
         builder.i(MINF_TBRF.into());
         builder.i(MINF_MARF.into());
     }
-    builder.i((MINF_MR, start_label).into());
+    builder.i((MINF_MR, start_label.clone()).into());
     let mut ret_handler = RoutineHandler::<String>::new("routine0", temp_buffer, forward);
     builder.l("routine0");
     for i in 0..number {
@@ -263,16 +263,23 @@ fn gen_return_handler_run_test(
         }
     }
     ret_handler.install_return(Some(return_bits), &mut builder);
+    if number == 0 {
+        builder.l(&start_label);
+    }
     builder.i(MINF_STOP.into());
     let (code, labels) = builder.try_to_code().unwrap();
     eprintln!("CodeLen: {:?}", code.len());
     let tbl = to_table(code);
     // eprintln!("Labels: {:?}", labels);
     // eprintln!("TBl: {:?}", tbl);
-    let stop_step = labels[labels
-        .binary_search_by_key(&"stop_step".to_string(), |(l, _)| l.clone())
-        .unwrap()]
-    .1;
+    let stop_step = if number != 0 {
+        labels[labels
+            .binary_search_by_key(&"stop_step".to_string(), |(l, _)| l.clone())
+            .unwrap()]
+        .1
+    } else {
+        0
+    };
     (MinInfMachine::new_with_table(tbl).unwrap(), stop_step)
 }
 
@@ -281,6 +288,10 @@ fn test_return_handler_run() {
     for temp_buffer in [false, true] {
         for forward in [false, true] {
             for return_bits in 0..6 {
+                {
+                    let number = 0;
+                    gen_return_handler_run_test(return_bits, number, temp_buffer, forward, 0);
+                }
                 for number in 1..=1 << return_bits {
                     for start in 0..number {
                         eprintln!(
