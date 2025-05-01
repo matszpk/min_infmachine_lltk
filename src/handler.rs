@@ -311,11 +311,10 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
+        self.b_label(builder, format!("{}_return", self.name))?;
         if self.label_map.is_empty() {
-            self.b_label(builder, format!("{}_return", self.name))?;
             return Ok(());
         }
-        self.b_label(builder, format!("{}_return", self.name))?;
         if return_bits == 0 {
             self.b_instr(
                 builder,
