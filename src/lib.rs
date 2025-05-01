@@ -80,6 +80,21 @@ pub const MINF_S2: MinInfFunc = MinInfFunc::Stop2;
 pub const MINF_STOP: MinInfFunc = MinInfFunc::Stop;
 pub const MINF_S: MinInfFunc = MinInfFunc::Stop;
 
+#[inline]
+pub fn minf_mrw(bit: bool) -> MinInfFunc {
+    if bit { MINF_MRW1 } else { MINF_MRW0 }
+}
+
+#[inline]
+pub fn minf_marw(bit: bool) -> MinInfFunc {
+    if bit { MINF_MARW1 } else { MINF_MARW0 }
+}
+
+#[inline]
+pub fn minf_tbrw(bit: bool) -> MinInfFunc {
+    if bit { MINF_TBRW1 } else { MINF_TBRW0 }
+}
+
 #[derive(Clone, Copy, Debug, thiserror::Error)]
 pub enum MinInfFuncConvertError {
     #[error("Value {0} Out of range")]
