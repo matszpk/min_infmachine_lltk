@@ -1139,3 +1139,11 @@ where
         self.try_install_jump(jump_bits, builder).unwrap();
     }
 }
+
+// TODO: OptimizingRoutineHandler
+
+#[derive(Clone, Debug)]
+pub struct OptimizingRoutineHandler<Builder, Label> {
+    routine: Builder,
+    handler: RoutineHandler<Label>,
+}
