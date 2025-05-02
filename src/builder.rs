@@ -48,7 +48,11 @@ pub trait MinInfBuilderTrait<Label, Instr> {
 }
 
 pub trait MinInfChangeLabelTrait<Label> {
-    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(&mut self, f: F) -> Result<(), E>;
+    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(
+        &mut self,
+        f: F,
+        only_defined: bool,
+    ) -> Result<(), E>;
 }
 
 pub trait MinInfCodeTrait<Label, Instr> {
@@ -561,23 +565,31 @@ where
     Label: Hash + PartialEq + Eq + Ord,
     Instr: MinInfBuildInstrTrait<Label>,
 {
-    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(&mut self, f: F) -> Result<(), E> {
+    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(
+        &mut self,
+        f: F,
+        only_defined: bool,
+    ) -> Result<(), E> {
         for instr in self.code.iter_mut() {
             let next_fr0 = instr.get_next_fr0();
             if let Some(label) = next_fr0.label.as_ref() {
-                match f(label) {
-                    Ok(l) => instr.set_next_fr0_label(Some(l)),
-                    Err(e) => {
-                        return Err(e);
+                if !only_defined || self.label_map.contains_key(label) {
+                    match f(label) {
+                        Ok(l) => instr.set_next_fr0_label(Some(l)),
+                        Err(e) => {
+                            return Err(e);
+                        }
                     }
                 }
             }
             let next_fr1 = instr.get_next_fr1();
             if let Some(label) = next_fr1.label.as_ref() {
-                match f(label) {
-                    Ok(l) => instr.set_next_fr1_label(Some(l)),
-                    Err(e) => {
-                        return Err(e);
+                if !only_defined || self.label_map.contains_key(label) {
+                    match f(label) {
+                        Ok(l) => instr.set_next_fr1_label(Some(l)),
+                        Err(e) => {
+                            return Err(e);
+                        }
                     }
                 }
             }
