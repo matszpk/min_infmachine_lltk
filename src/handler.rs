@@ -1202,9 +1202,12 @@ where
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct LongDataSet {
-    chunks32: Vec<u32>,
-    chunks4: (u32, u8),
-    chunkx: (u8, u8), // (data, 4-bits_chunks)
+    chunks64: Vec<u64>,
+    chunk32: Option<u32>,
+    chunk16: Option<u16>,
+    chunk8: Option<u8>,
+    chunk4: Option<u8>,
+    chunkx: Option<(u8, u8)>, // (data, bits)
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
@@ -1222,28 +1225,46 @@ impl TryFrom<(&[u8], u8, u8)> for LongDataSet {
         }
         let last = last & ((1u8 << last_bits) - 1);
         let len = data.len();
-        let len4 = len & !3;
+        let len8 = len & !7;
         Ok(Self {
-            chunks32: data[0..len4]
-                .chunks(4)
-                .map(|x| u32::from_le_bytes(x.try_into().unwrap()))
+            chunks64: data[0..len8]
+                .chunks(8)
+                .map(|x| u64::from_le_bytes(x.try_into().unwrap()))
                 .collect(),
-            chunks4: (
-                data[len4..]
-                    .into_iter()
-                    .enumerate()
-                    .fold(0u32, |a, (i, x)| a | ((*x as u32) << (i * 8)))
-                    | (if (last_bits & 4) != 0 {
-                        ((last as u32) & 15) << ((data.len() - len4) * 8)
-                    } else {
-                        0
-                    }),
-                u8::try_from(2 * (data.len() - len4) + (((last_bits as usize) & 4) >> 2)).unwrap(),
-            ),
-            chunkx: (last >> (last_bits & 4), (last_bits & 3)),
+            chunk32: if (len & 4) != 0 {
+                Some(u32::from_le_bytes(
+                    data[len8..(len & !3)].try_into().unwrap(),
+                ))
+            } else {
+                None
+            },
+            chunk16: if (len & 2) != 0 {
+                Some(u16::from_le_bytes(
+                    data[(len & !3)..(len & !1)].try_into().unwrap(),
+                ))
+            } else {
+                None
+            },
+            chunk8: if (len & 1) != 0 {
+                Some(data[len & !1])
+            } else {
+                None
+            },
+            chunk4: if last_bits >= 4 {
+                Some(last & 15)
+            } else {
+                None
+            },
+            chunkx: if (last_bits & 3) != 0 {
+                Some((last >> (last_bits & 4), (last_bits & 3)))
+            } else {
+                None
+            },
         })
     }
 }
+
+// TODO: use direct jump in return to avoid external jumps between routines.
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum LongDataHandlerSimpleError {
@@ -1258,10 +1279,12 @@ pub struct LongDataHandler<Label> {
     name: Label,
     temp_buffer: bool,
     per_bits: usize,
+    chunk64bits: HashMap<u64, Vec<(Label, usize)>>,
     chunk32bits: HashMap<u32, Vec<(Label, usize)>>,
-    chunk4xbits: HashMap<(u32, u8), Vec<(Label, usize)>>,
+    chunk16bits: HashMap<u16, Vec<(Label, usize)>>,
+    chunk8bits: HashMap<u8, Vec<(Label, usize)>>,
     chunk4bits: HashMap<u8, Vec<(Label, usize)>>,
-    chunkxbits: HashMap<(u8, u8), Vec<(Label, usize)>>,
+    chunkxbits: HashMap<(u32, u8), Vec<(Label, usize)>>,
     datas: HashMap<Label, (LongDataSet, Label)>,
 }
 
@@ -1275,8 +1298,10 @@ where
             name: name.to_string().into(),
             temp_buffer,
             per_bits,
+            chunk64bits: HashMap::new(),
             chunk32bits: HashMap::new(),
-            chunk4xbits: HashMap::new(),
+            chunk16bits: HashMap::new(),
+            chunk8bits: HashMap::new(),
             chunk4bits: HashMap::new(),
             chunkxbits: HashMap::new(),
             datas: HashMap::new(),
@@ -1291,8 +1316,10 @@ where
             name: name.into(),
             temp_buffer,
             per_bits,
+            chunk64bits: HashMap::new(),
             chunk32bits: HashMap::new(),
-            chunk4xbits: HashMap::new(),
+            chunk16bits: HashMap::new(),
+            chunk8bits: HashMap::new(),
             chunk4bits: HashMap::new(),
             chunkxbits: HashMap::new(),
             datas: HashMap::new(),
@@ -1354,63 +1381,201 @@ mod tests {
         let empty_u8 = Vec::<u8>::new();
         assert_eq!(
             Ok(LongDataSet {
-                chunks32: vec![],
-                chunks4: (0, 0),
-                chunkx: (0, 0),
+                chunks64: vec![],
+                chunk32: None,
+                chunk16: None,
+                chunk8: None,
+                chunk4: None,
+                chunkx: None,
             }),
             LongDataSet::try_from((empty_u8.as_slice(), 0u8, 0u8)).map_err(|e| e.to_string())
         );
         assert_eq!(
             Ok(LongDataSet {
-                chunks32: vec![],
-                chunks4: (0, 0),
-                chunkx: (1, 2),
+                chunks64: vec![],
+                chunk32: None,
+                chunk16: None,
+                chunk8: None,
+                chunk4: None,
+                chunkx: Some((1, 2)),
             }),
             LongDataSet::try_from((empty_u8.as_slice(), 1u8, 2u8)).map_err(|e| e.to_string())
         );
         assert_eq!(
             Ok(LongDataSet {
-                chunks32: vec![],
-                chunks4: (0, 0),
-                chunkx: (6, 3),
+                chunks64: vec![],
+                chunk32: None,
+                chunk16: None,
+                chunk8: None,
+                chunk4: None,
+                chunkx: Some((2, 2)),
+            }),
+            LongDataSet::try_from((empty_u8.as_slice(), 2u8, 2u8)).map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![],
+                chunk32: None,
+                chunk16: None,
+                chunk8: None,
+                chunk4: None,
+                chunkx: Some((6, 3)),
             }),
             LongDataSet::try_from((empty_u8.as_slice(), 6u8, 3u8)).map_err(|e| e.to_string())
         );
         assert_eq!(
             Ok(LongDataSet {
-                chunks32: vec![],
-                chunks4: (0xd, 1),
-                chunkx: (4, 3),
+                chunks64: vec![],
+                chunk32: None,
+                chunk16: None,
+                chunk8: None,
+                chunk4: Some(13),
+                chunkx: Some((5, 3)),
             }),
-            LongDataSet::try_from((empty_u8.as_slice(), 0x4du8, 7u8)).map_err(|e| e.to_string())
+            LongDataSet::try_from((empty_u8.as_slice(), 0x5du8, 7u8)).map_err(|e| e.to_string())
         );
         assert_eq!(
             Ok(LongDataSet {
-                chunks32: vec![],
-                chunks4: (0xd3eb1fa, 7),
-                chunkx: (4, 3),
+                chunks64: vec![],
+                chunk32: None,
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: Some((6, 3)),
             }),
-            LongDataSet::try_from((&[0xfa, 0xb1, 0x3e][..], 0x4du8, 7u8))
+            LongDataSet::try_from((&[0x3a][..], 6u8, 3u8)).map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![],
+                chunk32: None,
+                chunk16: Some(0xbb11),
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: Some((6, 3)),
+            }),
+            LongDataSet::try_from((&[0x11, 0xbb, 0x3a][..], 6u8, 3u8)).map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![],
+                chunk32: Some(0xe60da1ba),
+                chunk16: Some(0xbb11),
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: Some((6, 3)),
+            }),
+            LongDataSet::try_from((&[0xba, 0xa1, 0xd, 0xe6, 0x11, 0xbb, 0x3a][..], 6u8, 3u8))
                 .map_err(|e| e.to_string())
         );
         assert_eq!(
             Ok(LongDataSet {
-                chunks32: vec![],
-                chunks4: (0x3eb1fa, 6),
-                chunkx: (5, 3),
+                chunks64: vec![],
+                chunk32: Some(0xe60da1ba),
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: Some((6, 3)),
             }),
-            LongDataSet::try_from((&[0xfa, 0xb1, 0x3e][..], 0x5u8, 3)).map_err(|e| e.to_string())
+            LongDataSet::try_from((&[0xba, 0xa1, 0xd, 0xe6, 0x3a][..], 6u8, 3u8))
+                .map_err(|e| e.to_string())
         );
         assert_eq!(
             Ok(LongDataSet {
-                chunks32: vec![0x4030201, 0x8070605, 0xc0b0a09],
-                chunks4: (0xd3eb1fa, 7),
-                chunkx: (4, 3),
+                chunks64: vec![],
+                chunk32: Some(0xe60da1ba),
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: None,
+            }),
+            LongDataSet::try_from((&[0xba, 0xa1, 0xd, 0xe6, 0x3a][..], 0u8, 0u8))
+                .map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![],
+                chunk32: Some(0xe60da1ba),
+                chunk16: None,
+                chunk8: None,
+                chunk4: None,
+                chunkx: Some((6, 3)),
+            }),
+            LongDataSet::try_from((&[0xba, 0xa1, 0xd, 0xe6][..], 6u8, 3u8))
+                .map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![0xd03c41ebea4531da],
+                chunk32: Some(0xe60da1ba),
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: Some((6, 3)),
             }),
             LongDataSet::try_from((
-                &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0xfa, 0xb1, 0x3e][..],
-                0x4du8,
-                7u8
+                &[
+                    0xda, 0x31, 0x45, 0xea, 0xeb, 0x41, 0x3c, 0xd0, 0xba, 0xa1, 0xd, 0xe6, 0x3a
+                ][..],
+                6u8,
+                3u8
+            ))
+            .map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![0xd0da41ebcc4531aa, 0xd03c41ebea4531da],
+                chunk32: Some(0xe60da1ba),
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: Some((6, 3)),
+            }),
+            LongDataSet::try_from((
+                &[
+                    0xaa, 0x31, 0x45, 0xcc, 0xeb, 0x41, 0xda, 0xd0, 0xda, 0x31, 0x45, 0xea, 0xeb,
+                    0x41, 0x3c, 0xd0, 0xba, 0xa1, 0xd, 0xe6, 0x3a
+                ][..],
+                6u8,
+                3u8
+            ))
+            .map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![0xd0da41ebcc4531aa, 0xd03c41ebea4531da],
+                chunk32: None,
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: Some(13),
+                chunkx: None,
+            }),
+            LongDataSet::try_from((
+                &[
+                    0xaa, 0x31, 0x45, 0xcc, 0xeb, 0x41, 0xda, 0xd0, 0xda, 0x31, 0x45, 0xea, 0xeb,
+                    0x41, 0x3c, 0xd0, 0x3a
+                ][..],
+                0xdu8,
+                4u8
+            ))
+            .map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![0x0807060504030201, 0xd0da41ebcc4531aa, 0xd03c41ebea4531da],
+                chunk32: None,
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: Some(13),
+                chunkx: None,
+            }),
+            LongDataSet::try_from((
+                &[
+                    1, 2, 3, 4, 5, 6, 7, 8, 0xaa, 0x31, 0x45, 0xcc, 0xeb, 0x41, 0xda, 0xd0, 0xda,
+                    0x31, 0x45, 0xea, 0xeb, 0x41, 0x3c, 0xd0, 0x3a
+                ][..],
+                0xdu8,
+                4u8
             ))
             .map_err(|e| e.to_string())
         );
