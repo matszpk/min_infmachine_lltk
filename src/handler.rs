@@ -807,6 +807,19 @@ where
             temp_buffer,
         }
     }
+    pub fn new_l<L>(name: L, data_bits: usize, jump: Label, temp_buffer: bool) -> Self
+    where
+        Label: From<L>,
+    {
+        assert!(data_bits < usize::BITS as usize);
+        Self {
+            name: name.into(),
+            jump,
+            data_bits,
+            values: vec![false; 1 << data_bits],
+            temp_buffer,
+        }
+    }
 
     pub fn name(&self) -> &Label {
         &self.name
