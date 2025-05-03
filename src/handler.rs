@@ -1206,32 +1206,97 @@ struct LongDataSet {
     chunk32: Option<u32>,
     chunk16: Option<u16>,
     chunk8: Option<u8>,
+    chunk4: Option<u8>,
     chunkx: Option<(u8, u8)>, // (data, bits)
+}
+
+impl From<(&[u8], u8, u8)> for LongDataSet {
+    fn from((data, last, last_bits): (&[u8], u8, u8)) -> Self {
+        let len = data.len();
+        let len8 = len & !7;
+        Self {
+            chunks64: data[0..len8]
+                .chunks(8)
+                .map(|x| u64::from_le_bytes(x.try_into().unwrap()))
+                .collect(),
+            chunk32: if (len & 4) != 0 {
+                Some(u32::from_le_bytes(
+                    data[len8..(len & !3)].try_into().unwrap(),
+                ))
+            } else {
+                None
+            },
+            chunk16: if (len & 2) != 0 {
+                Some(u16::from_le_bytes(
+                    data[(len & !3)..(len & !1)].try_into().unwrap(),
+                ))
+            } else {
+                None
+            },
+            chunk8: if (len & 1) != 0 {
+                Some(data[len & !1])
+            } else {
+                None
+            },
+            chunk4: if last_bits >= 4 {
+                Some(last & 15)
+            } else {
+                None
+            },
+            chunkx: if (last_bits & !3) != 0 {
+                Some((last >> (last_bits & 4), (last_bits & !3)))
+            } else {
+                None
+            },
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
 pub struct LongDataHandler<Label> {
+    name: Label,
     temp_buffer: bool,
     per_bits: usize,
     chunk64bits: HashMap<u64, Vec<(Label, usize)>>,
     chunk32bits: HashMap<u32, Vec<(Label, usize)>>,
     chunk16bits: HashMap<u16, Vec<(Label, usize)>>,
     chunk8bits: HashMap<u8, Vec<(Label, usize)>>,
+    chunk4bits: HashMap<u8, Vec<(Label, usize)>>,
     datas: HashMap<Label, LongDataSet>,
 }
 
 impl<Label> LongDataHandler<Label>
 where
-    Label: Clone + std::hash::Hash,
+    Label: Clone + std::fmt::Display + From<String> + std::hash::Hash,
 {
-    pub fn new(temp_buffer: bool, per_bits: usize) -> Self {
+    pub fn new(name: &str, temp_buffer: bool, per_bits: usize) -> Self {
+        assert!(1 <= per_bits);
         Self {
+            name: name.to_string().into(),
             temp_buffer,
             per_bits,
             chunk64bits: HashMap::new(),
             chunk32bits: HashMap::new(),
             chunk16bits: HashMap::new(),
             chunk8bits: HashMap::new(),
+            chunk4bits: HashMap::new(),
+            datas: HashMap::new(),
+        }
+    }
+    pub fn new_l<L>(name: L, temp_buffer: bool, per_bits: usize) -> Self
+    where
+        Label: From<L>,
+    {
+        assert!(1 <= per_bits);
+        Self {
+            name: name.into(),
+            temp_buffer,
+            per_bits,
+            chunk64bits: HashMap::new(),
+            chunk32bits: HashMap::new(),
+            chunk16bits: HashMap::new(),
+            chunk8bits: HashMap::new(),
+            chunk4bits: HashMap::new(),
             datas: HashMap::new(),
         }
     }
