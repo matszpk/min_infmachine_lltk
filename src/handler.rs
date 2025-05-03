@@ -1259,8 +1259,10 @@ pub struct LongDataHandler<Label> {
     temp_buffer: bool,
     per_bits: usize,
     chunk32bits: HashMap<u32, Vec<(Label, usize)>>,
-    chunk4bits: HashMap<u32, Vec<(Label, usize)>>,
-    datas: HashMap<Label, LongDataSet>,
+    chunk4xbits: HashMap<(u32, u8), Vec<(Label, usize)>>,
+    chunk4bits: HashMap<u8, Vec<(Label, usize)>>,
+    chunkxbits: HashMap<(u8, u8), Vec<(Label, usize)>>,
+    datas: HashMap<Label, (LongDataSet, Label)>,
 }
 
 impl<Label> LongDataHandler<Label>
@@ -1274,7 +1276,9 @@ where
             temp_buffer,
             per_bits,
             chunk32bits: HashMap::new(),
+            chunk4xbits: HashMap::new(),
             chunk4bits: HashMap::new(),
+            chunkxbits: HashMap::new(),
             datas: HashMap::new(),
         }
     }
@@ -1288,7 +1292,9 @@ where
             temp_buffer,
             per_bits,
             chunk32bits: HashMap::new(),
+            chunk4xbits: HashMap::new(),
             chunk4bits: HashMap::new(),
+            chunkxbits: HashMap::new(),
             datas: HashMap::new(),
         }
     }
@@ -1306,6 +1312,7 @@ where
         &mut self,
         label: L,
         data: (&[u8], u8, u8),
+        jump: Label,
     ) -> Result<(), LongDataHandlerSimpleError>
     where
         Label: From<L>,
@@ -1319,18 +1326,22 @@ where
         }
         self.datas.insert(
             label,
-            data.try_into()
-                .map_err(|e| LongDataHandlerSimpleError::Conversion(self.name.to_string(), e))?,
+            (
+                data.try_into().map_err(|e| {
+                    LongDataHandlerSimpleError::Conversion(self.name.to_string(), e)
+                })?,
+                jump,
+            ),
         );
         // TODO: update structure
         Ok(())
     }
 
-    pub fn add_data<L>(&mut self, label: L, data: (&[u8], u8, u8))
+    pub fn add_data<L>(&mut self, label: L, data: (&[u8], u8, u8), jump: Label)
     where
         Label: From<L>,
     {
-        self.try_add_data(label, data).unwrap()
+        self.try_add_data(label, data, jump).unwrap()
     }
 }
 
