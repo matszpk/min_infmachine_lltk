@@ -143,6 +143,65 @@ fn test_min_inf_builder_join() {
 }
 
 #[test]
+fn test_min_inf_builder_change_labels() {
+    let mut builder = MinInfBuilder::<String, MinInfBuildInstr<_>>::new();
+    builder.add_label("start".to_string());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_label("loop".to_string());
+    builder.add_instr(MinInfBuildInstr::new_next01(MINF_MAB, MINF_TBRF, "loop"));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::new(
+        MINF_TBRW1, MINF_TBRW0, "code1", "code2",
+    ));
+    builder.change_labels(|l| "copy1_".to_string() + l, false);
+    assert_eq!(
+        (
+            vec![
+                MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2),
+                MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1),
+                MinInfBuildInstr::new_next01(MINF_MAB, MINF_TBRF, "copy1_loop"),
+                MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1),
+                MinInfBuildInstr::new(MINF_TBRW1, MINF_TBRW0, "copy1_code1", "copy1_code2",)
+            ],
+            BTreeMap::from_iter([
+                ("copy1_loop".to_string(), 2),
+                ("copy1_start".to_string(), 0),
+            ])
+        ),
+        (builder.get_code().clone(), builder.get_label_map().clone())
+    );
+    // with only_defined
+    let mut builder = MinInfBuilder::<String, MinInfBuildInstr<_>>::new();
+    builder.add_label("start".to_string());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_label("loop".to_string());
+    builder.add_instr(MinInfBuildInstr::new_next01(MINF_MAB, MINF_TBRF, "loop"));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::new(
+        MINF_TBRW1, MINF_TBRW0, "code1", "code2",
+    ));
+    builder.change_labels(|l| "copy1_".to_string() + l, true);
+    assert_eq!(
+        (
+            vec![
+                MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2),
+                MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1),
+                MinInfBuildInstr::new_next01(MINF_MAB, MINF_TBRF, "copy1_loop"),
+                MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1),
+                MinInfBuildInstr::new(MINF_TBRW1, MINF_TBRW0, "code1", "code2",)
+            ],
+            BTreeMap::from_iter([
+                ("copy1_loop".to_string(), 2),
+                ("copy1_start".to_string(), 0),
+            ])
+        ),
+        (builder.get_code().clone(), builder.get_label_map().clone())
+    );
+}
+
+#[test]
 fn test_min_inf_builder_try_add_label() {
     let mut builder = MinInfBuilder::<String, MinInfBuildInstr<_>>::new();
     builder.add_label("start".to_string());

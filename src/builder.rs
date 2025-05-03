@@ -48,11 +48,7 @@ pub trait MinInfBuilderTrait<Label, Instr> {
 }
 
 pub trait MinInfChangeLabelTrait<Label> {
-    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(
-        &mut self,
-        f: F,
-        only_defined: bool,
-    ) -> Result<(), E>;
+    fn change_labels<F: Fn(&Label) -> Label>(&mut self, f: F, only_defined: bool);
 }
 
 pub trait MinInfCodeTrait<Label, Instr> {
@@ -565,42 +561,27 @@ where
     Label: Hash + PartialEq + Eq + Ord,
     Instr: MinInfBuildInstrTrait<Label>,
 {
-    fn change_labels<E, F: Fn(&Label) -> Result<Label, E>>(
-        &mut self,
-        f: F,
-        only_defined: bool,
-    ) -> Result<(), E> {
+    fn change_labels<F: Fn(&Label) -> Label>(&mut self, f: F, only_defined: bool) {
         for instr in self.code.iter_mut() {
             let next_fr0 = instr.get_next_fr0();
             if let Some(label) = next_fr0.label.as_ref() {
                 if !only_defined || self.label_map.contains_key(label) {
-                    match f(label) {
-                        Ok(l) => instr.set_next_fr0_label(Some(l)),
-                        Err(e) => {
-                            return Err(e);
-                        }
-                    }
+                    instr.set_next_fr0_label(Some(f(label)));
                 }
             }
             let next_fr1 = instr.get_next_fr1();
             if let Some(label) = next_fr1.label.as_ref() {
                 if !only_defined || self.label_map.contains_key(label) {
-                    match f(label) {
-                        Ok(l) => instr.set_next_fr1_label(Some(l)),
-                        Err(e) => {
-                            return Err(e);
-                        }
-                    }
+                    instr.set_next_fr1_label(Some(f(label)));
                 }
             }
         }
         let new_label_map = self
             .label_map
             .iter()
-            .map(|(k, v)| Ok((f(&k)?, *v)))
-            .collect::<Result<BTreeMap<_, _>, _>>()?;
+            .map(|(k, v)| (f(&k), *v))
+            .collect::<BTreeMap<_, _>>();
         self.label_map = new_label_map;
-        Ok(())
     }
 }
 
