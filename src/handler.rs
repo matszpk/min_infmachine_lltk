@@ -1140,10 +1140,50 @@ where
     }
 }
 
-// TODO: OptimizingRoutineHandler
+#[derive(Clone, Debug)]
+struct LongDataSet {
+    chunks64: Vec<u64>,
+    chunk32: Option<u32>,
+    chunk16: Option<u16>,
+    chunk8: Option<u8>,
+    chunkx: Option<(u8, u8)>, // (data, bits)
+}
 
 #[derive(Clone, Debug)]
-pub struct OptimizingRoutineHandler<Builder, Label> {
-    routine: Builder,
-    handler: RoutineHandler<Label>,
+pub struct LongDataHandler<Label> {
+    temp_buffer: bool,
+    per_bits: usize,
+    chunk64bits: HashMap<u64, Vec<(Label, usize)>>,
+    chunk32bits: HashMap<u32, Vec<(Label, usize)>>,
+    chunk16bits: HashMap<u16, Vec<(Label, usize)>>,
+    chunk8bits: HashMap<u8, Vec<(Label, usize)>>,
+    datas: HashMap<Label, LongDataSet>,
+}
+
+impl<Label> LongDataHandler<Label>
+where
+    Label: Clone + std::hash::Hash,
+{
+    pub fn new(temp_buffer: bool, per_bits: usize) -> Self {
+        Self {
+            temp_buffer,
+            per_bits,
+            chunk64bits: HashMap::new(),
+            chunk32bits: HashMap::new(),
+            chunk16bits: HashMap::new(),
+            chunk8bits: HashMap::new(),
+            datas: HashMap::new(),
+        }
+    }
+
+    pub fn temp_buffer(&self) -> bool {
+        self.temp_buffer
+    }
+
+    pub fn per_bits(&self) -> usize {
+        self.per_bits
+    }
+
+    // data in form: (data_bytes, data_bits, bits_number)
+    pub fn add_data(label: Label, data: (&[u8], u8, u8)) {}
 }
