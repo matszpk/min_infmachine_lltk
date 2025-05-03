@@ -1438,6 +1438,18 @@ mod tests {
                 chunks64: vec![],
                 chunk32: Some(0xe60da1ba),
                 chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: None,
+                chunkx: None,
+            }),
+            LongDataSet::try_from((&[0xba, 0xa1, 0xd, 0xe6, 0x3a][..], 0u8, 0u8))
+                .map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![],
+                chunk32: Some(0xe60da1ba),
+                chunk16: None,
                 chunk8: None,
                 chunk4: None,
                 chunkx: Some((6, 3)),
@@ -1495,6 +1507,25 @@ mod tests {
                 &[
                     0xaa, 0x31, 0x45, 0xcc, 0xeb, 0x41, 0xda, 0xd0, 0xda, 0x31, 0x45, 0xea, 0xeb,
                     0x41, 0x3c, 0xd0, 0x3a
+                ][..],
+                0xdu8,
+                4u8
+            ))
+            .map_err(|e| e.to_string())
+        );
+        assert_eq!(
+            Ok(LongDataSet {
+                chunks64: vec![0x0807060504030201, 0xd0da41ebcc4531aa, 0xd03c41ebea4531da],
+                chunk32: None,
+                chunk16: None,
+                chunk8: Some(0x3a),
+                chunk4: Some(13),
+                chunkx: None,
+            }),
+            LongDataSet::try_from((
+                &[
+                    1, 2, 3, 4, 5, 6, 7, 8, 0xaa, 0x31, 0x45, 0xcc, 0xeb, 0x41, 0xda, 0xd0, 0xda,
+                    0x31, 0x45, 0xea, 0xeb, 0x41, 0x3c, 0xd0, 0x3a
                 ][..],
                 0xdu8,
                 4u8
