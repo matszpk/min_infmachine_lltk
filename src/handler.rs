@@ -1010,6 +1010,16 @@ where
             temp_buffer,
         }
     }
+    pub fn new_l<L, I: IntoIterator<Item = Label>>(name: L, labels: I, temp_buffer: bool) -> Self
+    where
+        Label: From<L>,
+    {
+        Self {
+            name: name.into(),
+            labels: labels.into_iter().collect(),
+            temp_buffer,
+        }
+    }
 
     pub fn name(&self) -> &Label {
         &self.name
