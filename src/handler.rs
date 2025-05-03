@@ -63,6 +63,43 @@ where
         Self::new(name, true, true)
     }
 
+    pub fn new_l<L>(name: L, temp_buffer: bool, forward: bool) -> Self
+    where
+        Label: From<L>,
+    {
+        Self {
+            name: name.into(),
+            label_map: HashMap::new(),
+            labels: vec![],
+            temp_buffer,
+            forward,
+        }
+    }
+    pub fn new_mem_address_backward_l<L>(name: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_l(name, false, false)
+    }
+    pub fn new_mem_address_forward_l<L>(name: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_l(name, false, true)
+    }
+    pub fn new_temp_buffer_backward_l<L>(name: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_l(name, true, false)
+    }
+    pub fn new_temp_buffer_forward_l<L>(name: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_l(name, true, true)
+    }
+
     pub fn name(&self) -> &Label {
         &self.name
     }
