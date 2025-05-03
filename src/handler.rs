@@ -1284,7 +1284,7 @@ pub struct LongDataHandler<Label> {
     chunk16bits: HashMap<u16, Vec<(Label, usize)>>,
     chunk8bits: HashMap<u8, Vec<(Label, usize)>>,
     chunk4bits: HashMap<u8, Vec<(Label, usize)>>,
-    chunkxbits: HashMap<(u32, u8), Vec<(Label, usize)>>,
+    chunkxbits: HashMap<(u64, u8), Vec<(Label, usize)>>,
     datas: HashMap<Label, (LongDataSet, Label)>,
 }
 
