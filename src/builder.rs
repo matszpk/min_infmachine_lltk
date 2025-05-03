@@ -32,16 +32,20 @@ pub trait MinInfLabelTrait<Label> {
 
 pub trait MinInfBuilderTrait<Label, Instr> {
     type Error;
-    fn add_instr(&mut self, instr: Instr)
+    fn add_instr<I>(&mut self, instr: I)
     where
         Self::Error: Debug,
+        Instr: From<I>,
     {
         self.try_add_instr(instr).unwrap();
     }
-    fn try_add_instr(&mut self, instr: Instr) -> Result<(), Self::Error>;
-    fn i(&mut self, instr: Instr)
+    fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Self::Error>
+    where
+        Instr: From<I>;
+    fn i<I>(&mut self, instr: I)
     where
         Self::Error: Debug,
+        Instr: From<I>,
     {
         self.add_instr(instr)
     }
@@ -437,8 +441,11 @@ where
     Label: Clone,
 {
     type Error = Infallible;
-    fn try_add_instr(&mut self, instr: Instr) -> Result<(), Infallible> {
-        self.code.push(instr);
+    fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Infallible>
+    where
+        Instr: From<I>,
+    {
+        self.code.push(instr.into());
         Ok(())
     }
 }
@@ -1613,30 +1620,6 @@ impl<Builder> MinInfWithStateVar<Builder> {
     }
 }
 
-impl<Label> MinInfBuilderTrait<Label, MinInfBuildInstr<Label>>
-    for MinInfBuilder<Label, MinInfBInstrSingleSVInt<Label>>
-where
-    Label: Clone + Debug,
-{
-    type Error = <MinInfBuilder<Label, MinInfBInstrSingleSVInt<Label>> as MinInfBuilderTrait<
-        Label,
-        MinInfBInstrSingleSVInt<Label>,
-    >>::Error;
-    fn try_add_instr(&mut self, instr: MinInfBuildInstr<Label>) -> Result<(), Self::Error> {
-        MinInfBuilder::<Label, MinInfBInstrSingleSVInt<Label>>::try_add_instr(
-            self,
-            MinInfBInstrSingleSVInt::new(
-                instr.func_fr0,
-                instr.func_fr1,
-                instr.next_fr0,
-                instr.next_fr1,
-                0,
-                1,
-            ),
-        )
-    }
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum MinInfWithStateVarError<IError> {
     #[error("IntoInstr: {0}")]
@@ -1653,8 +1636,11 @@ where
     Builder::Error: Debug,
 {
     type Error = MinInfWithStateVarError<Builder::Error>;
-    fn try_add_instr(&mut self, instr: MinInfBInstrSV<Label>) -> Result<(), Self::Error> {
-        for instr in instr.try_to_instrs(self.state_num)? {
+    fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Self::Error>
+    where
+        MinInfBInstrSV<Label>: From<I>,
+    {
+        for instr in MinInfBInstrSV::<Label>::from(instr).try_to_instrs(self.state_num)? {
             self.builder
                 .try_add_instr(instr)
                 .map_err(|e| MinInfWithStateVarError::InternalBuilder(e))?;

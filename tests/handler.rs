@@ -23,16 +23,16 @@ fn gen_return_handler_code(
             let cretlabel = format!("code{}_ret", i);
             ret_handler.add_label(&cslabel, cretlabel.into());
         }
-        builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())).into());
+        builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
         for i in 0..number {
             let clabel = format!("code{}", i);
             let cslabel = format!("code{}s", i);
             let cretlabel = format!("code{}_ret", i);
             builder.l(clabel.clone());
-            builder.i(MINF_MR.into());
-            builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_call(&cslabel))).into());
+            builder.i(MINF_MR);
+            builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_call(&cslabel))));
             builder.l(cretlabel.clone());
-            builder.i(MINF_MR.into());
+            builder.i(MINF_MR);
         }
         ret_handler.install_return(Some(return_bits), &mut builder);
         builder
@@ -172,13 +172,13 @@ fn gen_return_handler_code_rcall(
     create_table(|mut builder| {
         let mut ret_handler = RoutineHandler::<String>::new("routine0", temp_buffer, forward);
         builder.l("routine0");
-        builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())).into());
+        builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
         for i in 0..number {
             let clabel = format!("code{}", i);
             builder.l(clabel.clone());
-            builder.i(MINF_MR.into());
+            builder.i(MINF_MR);
             routine_call_01(&mut ret_handler, &mut builder, MINF_MR);
-            builder.i(MINF_MR.into());
+            builder.i(MINF_MR);
         }
         ret_handler.install_return(Some(return_bits), &mut builder);
         builder
@@ -236,10 +236,10 @@ fn gen_return_handler_run_test(
     let mut builder = MISimpleBuilder::new();
     let start_label = format!("code{}", start);
     for _ in 0..10 {
-        builder.i(MINF_TBRF.into());
-        builder.i(MINF_MARF.into());
+        builder.i(MINF_TBRF);
+        builder.i(MINF_MARF);
     }
-    builder.i((MINF_MR, start_label.clone()).into());
+    builder.i((MINF_MR, start_label.clone()));
     let mut ret_handler = RoutineHandler::<String>::new("routine0", temp_buffer, forward);
     builder.l("routine0");
     for i in 0..number {
@@ -247,17 +247,17 @@ fn gen_return_handler_run_test(
         let cretlabel = format!("code{}_ret", i);
         ret_handler.add_label(&cslabel, cretlabel.into());
     }
-    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())).into());
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
 
     for i in 0..number {
         let clabel = format!("code{}", i);
         let cslabel = format!("code{}s", i);
         let cretlabel = format!("code{}_ret", i);
         builder.l(&clabel);
-        builder.i(MINF_MR.into());
-        builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_call(&cslabel))).into());
+        builder.i(MINF_MR);
+        builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_call(&cslabel))));
         builder.l(&cretlabel);
-        builder.i(MINF_STOP.into());
+        builder.i(MINF_STOP);
         if i == start {
             builder.l("stop_step");
         }
@@ -266,7 +266,7 @@ fn gen_return_handler_run_test(
     if number == 0 {
         builder.l(&start_label);
     }
-    builder.i(MINF_STOP.into());
+    builder.i(MINF_STOP);
     let (code, labels) = builder.try_to_code().unwrap();
     eprintln!("CodeLen: {:?}", code.len());
     let tbl = to_table(code);
@@ -350,7 +350,7 @@ fn gen_data_handler_code(data_bits: usize, values: &[usize], temp_buffer: bool) 
         }
         dh.install_data(&mut builder);
         builder.l("end");
-        builder.i(MINF_STOP.into());
+        builder.i(MINF_STOP);
         builder
     })
 }
@@ -391,8 +391,8 @@ fn gen_indirect_jump_handler_run_test(
 ) -> (MinInfMachine<usize>, usize) {
     let mut builder = MISimpleBuilder::new();
     for _ in 0..10 {
-        builder.i(MINF_TBRF.into());
-        builder.i(MINF_MARF.into());
+        builder.i(MINF_TBRF);
+        builder.i(MINF_MARF);
     }
     let jump_handler = IndirectJumpHandler::<String>::new(
         "myind0",
@@ -403,25 +403,25 @@ fn gen_indirect_jump_handler_run_test(
     for i in 0..jump_bits {
         let bit = ((start >> i) & 1) != 0;
         if temp_buffer {
-            builder.i((if bit { MINF_TBRW1 } else { MINF_TBRW0 }).into());
-            builder.i(MINF_TBRF.into());
+            builder.i(if bit { MINF_TBRW1 } else { MINF_TBRW0 });
+            builder.i(MINF_TBRF);
         } else {
-            builder.i((if bit { MINF_MARW1 } else { MINF_MARW0 }).into());
-            builder.i(MINF_MARF.into());
+            builder.i(if bit { MINF_MARW1 } else { MINF_MARW0 });
+            builder.i(MINF_MARF);
         }
     }
-    builder.i((MINF_MR, jump_handler.ind_jump()).into());
+    builder.i((MINF_MR, jump_handler.ind_jump()));
     for i in 0..number {
         let tlabel = format!("target{}", i);
         builder.l(&tlabel);
-        builder.i(MINF_MR.into());
-        builder.i(MINF_STOP.into());
+        builder.i(MINF_MR);
+        builder.i(MINF_STOP);
         if i == start {
             builder.l("stop_step");
         }
     }
     jump_handler.install_jump(Some(jump_bits), &mut builder);
-    builder.i(MINF_STOP.into());
+    builder.i(MINF_STOP);
     let (code, labels) = builder.try_to_code().unwrap();
     // eprintln!("Code: {:?}", code);
     // eprintln!("CodeLen: {:?}", code.len());

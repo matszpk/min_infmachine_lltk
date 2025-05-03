@@ -896,8 +896,9 @@ fn test_min_inf_builder_convs_3() {
 }
 
 #[test]
-fn test_min_inf_builder_binstr_sv() {
-    let mut builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
+fn test_min_inf_builder_with_var_state() {
+    let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
+    let mut builder = MinInfWithStateVar::new(builder, 1);
     builder.add_label("start".to_string());
     builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
     builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
@@ -915,51 +916,6 @@ fn test_min_inf_builder_binstr_sv() {
     builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
     builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
     builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
-    assert_eq!(
-        Ok((
-            vec![
-                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 1, 2),
-                MinInfInstr::new(MINF_MARF, MINF_TBB, 0, 2),
-                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 3),
-                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 4),
-                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 5, 8),
-                MinInfInstr::new_next01(MINF_TBB, MINF_MRW1, 6),
-                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 7),
-                MinInfInstr::new_01(MINF_STOP, 8),
-                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 9),
-                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 10),
-                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 11),
-                MinInfInstr::new_01(MINF_STOP2, 0),
-            ],
-            vec![
-                ("code1".to_string(), 5),
-                ("code2".to_string(), 8),
-                ("start".to_string(), 0),
-            ]
-        )),
-        builder.try_to_code().map_err(|x| x.to_string())
-    );
-}
-
-#[test]
-fn test_min_inf_builder_with_var_state() {
-    let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
-    let mut builder = MinInfWithStateVar::new(builder, 1);
-    builder.add_label("start".to_string());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_TBRW1, MINF_TBRW0, "code1", "code2").into());
-    builder.add_label("code1");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP).into());
-    builder.add_label("code2");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2).into());
     let builder = builder.free();
     assert_eq!(
         Ok((
@@ -992,20 +948,22 @@ fn test_min_inf_builder_with_var_state_sn3() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
     builder.add_label("start");
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_TBRW1, MINF_TBRW0, "code1", "code2").into());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::new(
+        MINF_TBRW1, MINF_TBRW0, "code1", "code2",
+    ));
     builder.add_label("code1");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP));
     builder.add_label("code2");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
         Ok((
@@ -1062,10 +1020,10 @@ fn test_min_inf_builder_with_var_state_snx() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
     builder.add_label("start");
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1).into());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
     builder.add_instr(MinInfBInstrSV::new([
         (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
         (MINF_TBRW1, MINF_TBRW0, ("code1", 1, 2), ("code2", 1, 4)),
@@ -1074,16 +1032,16 @@ fn test_min_inf_builder_with_var_state_snx() {
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 2);
     builder.add_label("code1");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
     builder.add_instr(MinInfBInstrSV::from((MINF_STOP, 0isize)));
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 4);
     builder.add_label("code2");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
         Ok((
@@ -1141,10 +1099,10 @@ fn test_min_inf_builder_with_var_state_snx_mods() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
     builder.add_label("start");
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1).into());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
     builder.add_instr(MinInfBInstrSV::new([
         (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
         (MINF_TBRW1, MINF_TBRW0, ("code1", 1, 2), ("code2", 1, 4)),
@@ -1153,7 +1111,7 @@ fn test_min_inf_builder_with_var_state_snx_mods() {
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 2);
     builder.add_label("code1");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
     builder.add_instr(MinInfBInstrSV::new([
         MinInfBInstrSingleSV::from((
             MINF_MARW1,
@@ -1231,8 +1189,8 @@ fn test_min_inf_builder_with_var_state_snx_mods() {
             },
         )),
     ]));
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2).into());
+    builder.add_instr((MINF_MARW1, MINF_TBB));
+    builder.add_instr(MINF_STOP2);
     let builder = builder.free();
     assert_eq!(
         Ok((
@@ -1349,10 +1307,10 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
     builder.add_label("start");
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1).into());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
     builder.add_instr(MinInfBInstrSV::new([
         (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
         (MINF_TBRW1, MINF_TBRW0, ("code1", 1, 2), ("code2", 1, 4)),
@@ -1361,16 +1319,16 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 2);
     builder.add_label("code1");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW1, MINF_TBB, -2, 1).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW1, MINF_TBB, -2, 1));
     builder.add_instr(MinInfBInstrSV::from((MINF_STOP, 0isize)));
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 4);
     builder.add_label("code2");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
         Err("Assertion error: Bad state value".to_string()),
@@ -1379,10 +1337,10 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
     builder.add_label("start");
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1).into());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
     builder.add_instr(MinInfBInstrSV::new([
         (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
         (MINF_TBRW1, MINF_TBRW0, ("code1", 1, 2), ("code2", 1, 4)),
@@ -1391,16 +1349,16 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 2);
     builder.add_label("code1");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW1, MINF_TBB, -4, 1).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW1, MINF_TBB, -4, 1));
     builder.add_instr(MinInfBInstrSV::from((MINF_STOP, 0isize)));
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 4);
     builder.add_label("code2");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
         Err("Assertion error: Next FuncRet=0 state num mismatch".to_string()),
@@ -1409,10 +1367,10 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
     builder.add_label("start");
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1).into());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
     builder.add_instr(MinInfBInstrSV::new([
         (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
         (MINF_TBRW1, MINF_TBRW0, ("code1", 1, 2), ("code2", 1, 4)),
@@ -1421,16 +1379,16 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 2);
     builder.add_label("code1");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1).into());
-    builder.add_instr(MinInfBuildInstr::new(MINF_MARW1, MINF_TBB, 1, -4).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW1, MINF_TBB, 1, -4));
     builder.add_instr(MinInfBInstrSV::from((MINF_STOP, 0isize)));
     let builder = builder.free();
     let mut builder = MinInfWithStateVar::new(builder, 4);
     builder.add_label("code2");
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1).into());
-    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB).into());
-    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2).into());
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
         Err("Assertion error: Next FuncRet=1 state num mismatch".to_string()),
