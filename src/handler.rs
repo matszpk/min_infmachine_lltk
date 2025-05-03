@@ -1264,6 +1264,14 @@ impl TryFrom<(&[u8], u8, u8)> for LongDataSet {
     }
 }
 
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum LongDataHandlerSimpleError {
+    #[error("LongDataHandler {0}: Label {1} already exists")]
+    LabelAlreadyExists(String, String),
+    #[error("LongDataHandler {0}: Conversion: {1}")]
+    Conversion(String, LongDataSetConvertError),
+}
+
 #[derive(Clone, Debug)]
 pub struct LongDataHandler<Label> {
     name: Label,
@@ -1279,7 +1287,7 @@ pub struct LongDataHandler<Label> {
 
 impl<Label> LongDataHandler<Label>
 where
-    Label: Clone + std::fmt::Display + From<String> + std::hash::Hash,
+    Label: Clone + std::fmt::Display + From<String> + PartialEq + Eq + std::hash::Hash,
 {
     pub fn new(name: &str, temp_buffer: bool, per_bits: usize) -> Self {
         assert!(1 <= per_bits);
@@ -1322,7 +1330,36 @@ where
     }
 
     // data in form: (data_bytes, data_bits, bits_number)
-    pub fn add_data(label: Label, data: (&[u8], u8, u8)) {}
+    pub fn try_add_data<L>(
+        &mut self,
+        label: L,
+        data: (&[u8], u8, u8),
+    ) -> Result<(), LongDataHandlerSimpleError>
+    where
+        Label: From<L>,
+    {
+        let label = label.into();
+        if self.datas.contains_key(&label) {
+            return Err(LongDataHandlerSimpleError::LabelAlreadyExists(
+                self.name.to_string(),
+                label.to_string(),
+            ));
+        }
+        self.datas.insert(
+            label,
+            data.try_into()
+                .map_err(|e| LongDataHandlerSimpleError::Conversion(self.name.to_string(), e))?,
+        );
+        // TODO: update structure
+        Ok(())
+    }
+
+    pub fn add_data<L>(&mut self, label: L, data: (&[u8], u8, u8))
+    where
+        Label: From<L>,
+    {
+        self.try_add_data(label, data).unwrap()
+    }
 }
 
 #[cfg(test)]
