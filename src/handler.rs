@@ -1278,6 +1278,7 @@ pub enum LongDataHandlerSimpleError {
 enum LongDataPlace<Label, ParentPlace> {
     DataSet(Label, usize),
     Parent(ParentPlace),
+    ParentChunkXBits(u64, u8),
 }
 
 #[derive(Clone, Debug)]
