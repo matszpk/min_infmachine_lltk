@@ -151,6 +151,10 @@ where
         self.try_jump_to_call(label_name).unwrap()
     }
 
+    pub fn jump_to_next_call(&self) -> Label {
+        format!("{}_putret_x_{:b}", self.name, self.label_map.len()).into()
+    }
+
     pub fn jump_to_return(&self) -> Label {
         format!("{}_return", self.name).into()
     }
