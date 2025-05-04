@@ -1274,16 +1274,22 @@ pub enum LongDataHandlerSimpleError {
     Conversion(String, LongDataSetConvertError),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum LongDataPlace<Label, ParentPlace> {
+    DataSet(Label, usize),
+    Parent(ParentPlace),
+}
+
 #[derive(Clone, Debug)]
 pub struct LongDataHandler<Label> {
     name: Label,
     temp_buffer: bool,
     per_bits: usize,
     chunk64bits: HashMap<u64, Vec<(Label, usize)>>,
-    chunk32bits: HashMap<u32, Vec<(Label, usize)>>,
-    chunk16bits: HashMap<u16, Vec<(Label, usize)>>,
-    chunk8bits: HashMap<u8, Vec<(Label, usize)>>,
-    chunk4bits: HashMap<u8, Vec<(Label, usize)>>,
+    chunk32bits: HashMap<u32, Vec<LongDataPlace<Label, (u64, bool)>>>,
+    chunk16bits: HashMap<u16, Vec<LongDataPlace<Label, (u32, bool)>>>,
+    chunk8bits: HashMap<u8, Vec<LongDataPlace<Label, (u16, bool)>>>,
+    chunk4bits: HashMap<u8, Vec<LongDataPlace<Label, (u8, bool)>>>,
     chunkxbits: HashMap<(u64, u8), Vec<(Label, usize)>>,
     datas: HashMap<Label, (LongDataSet, Label)>,
 }
