@@ -1386,6 +1386,33 @@ where
         let len = data.len();
         let len8 = len >> 3;
         let len8_rest = len - (len8 << 3);
+        // determine start label
+        let start = if len8 != 0 {
+            let v = u64::from_le_bytes(data[0..8].try_into().unwrap());
+            let l = self.chunk_label(v, 64);
+            RoutineHandler::jump_to_first_call(l)
+        } else if len != 0 && last_bits != 7 {
+            if len != 0 || last_bits >= 4 {
+                let mut d = [0; 8];
+                d[0..len8_rest].copy_from_slice(&data[..]);
+                let (v, bits) = (
+                    u64::from_le_bytes(d)
+                        | (u64::from(last) & ((1 << last_bits) - 1)) << (len8_rest * 8),
+                    u8::try_from(len8_rest).unwrap() * 8 + last_bits,
+                );
+                let l = self.chunk_label(v, bits);
+                RoutineHandler::jump_to_first_call(l)
+            } else {
+                format!(
+                    "{}_lastchunk_{}_{}_{}",
+                    self.name, last, last_bits, self.count
+                )
+                .into()
+            }
+        } else {
+            jump.clone()
+        };
+        // create chunks
         for i in 0..len8 {
             let v = u64::from_le_bytes(data[i << 3..(i + 1) << 3].try_into().unwrap());
             let nextch = if i + 1 < len8 {
@@ -1426,6 +1453,17 @@ where
                 jump.clone()
             };
             self.create_chunk(v, 64, next_label);
+        }
+        // last chunk
+        if len8_rest != 0 || last_bits != 0 {
+            let mut d = [0; 8];
+            d[0..len8_rest].copy_from_slice(&data[(len8 << 3)..]);
+            let (v, bits) = (
+                u64::from_le_bytes(d)
+                    | (u64::from(last) & ((1 << last_bits) - 1)) << (len8_rest * 8),
+                u8::try_from(len8_rest).unwrap() * 8 + last_bits,
+            );
+            self.create_chunk(v, bits, jump.clone());
         }
         self.count += 1;
         Ok(jump.clone())
