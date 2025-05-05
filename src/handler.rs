@@ -1268,40 +1268,23 @@ where
         self.per_bits
     }
 
-    // // data in form: (data_bytes, data_bits, bits_number)
-    // pub fn try_add_data<L>(
-    //     &mut self,
-    //     label: L,
-    //     data: (&[u8], u8, u8),
-    //     jump: Label,
-    // ) -> Result<Label, LongDataSetError>
-    // where
-    //     Label: From<L>,
-    // {
-    //     let label = label.into();
-    //     if self.datas.contains_key(&label) {
-    //         return Err(LongDataHandlerSimpleError::LabelAlreadyExists(
-    //             self.name.to_string(),
-    //             label.to_string(),
-    //         ));
-    //     }
-    //     self.datas.insert(
-    //         label,
-    //         (
-    //             data.try_into().map_err(|e| {
-    //                 LongDataHandlerSimpleError::Conversion(self.name.to_string(), e)
-    //             })?,
-    //             jump,
-    //         ),
-    //     );
-    //     // TODO: update structure
-    //     Ok(())
-    // }
-    //
-    // pub fn add_data<L>(&mut self, label: L, data: (&[u8], u8, u8), jump: Label)
-    // where
-    //     Label: From<L>,
-    // {
-    //     self.try_add_data(label, data, jump).unwrap()
-    // }
+    // data in form: (data_bytes, data_bits, bits_number)
+    pub fn try_add_data<L>(
+        &mut self,
+        data: (&[u8], u8, u8),
+        jump: L,
+    ) -> Result<Label, LongDataSetError>
+    where
+        Label: From<L>,
+    {
+        let jump = Label::from(jump);
+        Ok(jump.clone())
+    }
+
+    pub fn add_data<L>(&mut self, data: (&[u8], u8, u8), jump: L) -> Label
+    where
+        Label: From<L>,
+    {
+        self.try_add_data(data, jump).unwrap()
+    }
 }
