@@ -1285,6 +1285,8 @@ pub struct LongDataHandler<Label> {
     temp_buffer: bool,
     per_bits: usize,
     chunks: HashMap<(u64, u8), RoutineHandler<Label>>,
+    // for last chunk - list of added datas that have that last chunk
+    last_chunks: HashMap<(u8, u8), Vec<u64>>,
 }
 
 impl<Label> LongDataHandler<Label>
@@ -1299,6 +1301,7 @@ where
             temp_buffer,
             per_bits,
             chunks: HashMap::new(),
+            last_chunks: HashMap::new(),
         }
     }
     pub fn new_l<L>(name: L, temp_buffer: bool, per_bits: usize) -> Self
@@ -1312,6 +1315,7 @@ where
             temp_buffer,
             per_bits,
             chunks: HashMap::new(),
+            last_chunks: HashMap::new(),
         }
     }
 
@@ -1366,6 +1370,7 @@ where
         // for (i, v) in data[0..len8].chunks(8).enumerate() {
         //     create_chunk(v, 64, );
         // }
+        self.count += 1;
         Ok(jump.clone())
     }
 
