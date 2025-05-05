@@ -1374,7 +1374,7 @@ where
     }
 
     // returns label of start chunk, jump after chunk
-    fn create_chunk(&mut self, data: u64, bits: u8, jump: Label) -> Label {
+    fn create_chunk(&mut self, data: u64, bits: u8, jump: Label, inside: bool) -> Label {
         let ch_label = self.chunk_label(data, bits);
         if bits.count_ones() == 1 {
             if bits > 4 {
@@ -1389,9 +1389,9 @@ where
                         let l = self.chunk_label(data_h, bits >> 1);
                         RoutineHandler::jump_to_first_call(l, usize::from(data_l == data_h))
                     };
-                    let chunk_start = self.create_chunk(data_l, bits >> 1, next_label);
+                    let chunk_start = self.create_chunk(data_l, bits >> 1, next_label, true);
                     let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
-                    self.create_chunk(data_h, bits >> 1, ret_label);
+                    self.create_chunk(data_h, bits >> 1, ret_label, true);
                     self.chunks.insert(
                         (data, bits),
                         RoutineHandler::new_rl(
@@ -1440,10 +1440,10 @@ where
                 )
                 .into()
             };
-            let chunk_start = self.create_chunk(data_l, l_bits, next_label);
+            let chunk_start = self.create_chunk(data_l, l_bits, next_label, true);
             if h_bits >= 4 {
                 let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
-                self.create_chunk(data_h, bits >> 1, ret_label);
+                self.create_chunk(data_h, bits >> 1, ret_label, true);
             }
             self.chunks.insert(
                 (data, bits),
@@ -1455,8 +1455,14 @@ where
                 ),
             );
             jump
+        } else if inside {
+            format!(
+                "{}_intlastchunk_{}_{}_{}_{}",
+                self.name, ch_label, data, bits, self.count
+            )
+            .into()
         } else {
-            jump
+            format!("{}_lastchunk_{}_{}_{}", self.name, data, bits, self.count).into()
         }
     }
 
@@ -1546,7 +1552,7 @@ where
             } else {
                 jump.clone()
             };
-            self.create_chunk(v, 64, next_label);
+            self.create_chunk(v, 64, next_label, false);
         }
         // last chunk
         if len8_rest != 0 || last_bits != 0 {
@@ -1557,7 +1563,7 @@ where
                     | (u64::from(last) & ((1 << last_bits) - 1)) << (len8_rest * 8),
                 u8::try_from(len8_rest).unwrap() * 8 + last_bits,
             );
-            self.create_chunk(v, bits, jump.clone());
+            self.create_chunk(v, bits, jump.clone(), false);
         }
         self.count += 1;
         Ok(start)
