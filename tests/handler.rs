@@ -21,7 +21,7 @@ fn gen_return_handler_code(
         for i in 0..number {
             let cslabel = format!("code{}s", i);
             let cretlabel = format!("code{}_ret", i);
-            ret_handler.add_label(&cslabel, cretlabel.into());
+            ret_handler.add_label(&cslabel, cretlabel);
         }
         builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
         for i in 0..number {
@@ -245,7 +245,7 @@ fn gen_return_handler_run_test(
     for i in 0..number {
         let cslabel = format!("code{}s", i);
         let cretlabel = format!("code{}_ret", i);
-        ret_handler.add_label(&cslabel, cretlabel.into());
+        ret_handler.add_label(&cslabel, cretlabel);
     }
     builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
 

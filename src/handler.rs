@@ -112,11 +112,14 @@ where
         self.forward
     }
 
-    pub fn try_add_label(
+    pub fn try_add_label<L>(
         &mut self,
         label_name: &str,
-        label: Label,
-    ) -> Result<(), RoutineHandlerSimpleError> {
+        label: L,
+    ) -> Result<(), RoutineHandlerSimpleError>
+    where
+        Label: From<L>,
+    {
         let count = self.label_map.len();
         if self
             .label_map
@@ -128,11 +131,14 @@ where
                 label_name.to_string(),
             ));
         }
-        self.labels.push(label);
+        self.labels.push(label.into());
         Ok(())
     }
 
-    pub fn add_label(&mut self, label_name: &str, label: Label) {
+    pub fn add_label<L>(&mut self, label_name: &str, label: L)
+    where
+        Label: From<L>,
+    {
         self.try_add_label(label_name, label).unwrap();
     }
 
@@ -1291,7 +1297,7 @@ where
     //     // TODO: update structure
     //     Ok(())
     // }
-    // 
+    //
     // pub fn add_data<L>(&mut self, label: L, data: (&[u8], u8, u8), jump: Label)
     // where
     //     Label: From<L>,
