@@ -202,12 +202,20 @@ where
         self.try_jump_to_call(label_name).unwrap()
     }
 
-    pub fn jump_to_next_call(&self) -> Label {
-        format!("{}_putret_x_{:b}", self.name, self.label_map.len()).into()
+    pub fn jump_to_next_call(&self, extra: usize) -> Label {
+        format!("{}_putret_x_{:b}", self.name, self.label_map.len() + extra).into()
+    }
+
+    pub fn jump_to_first_call(name: Label) -> Label {
+        format!("{}_putret_x_{:b}", name, 0).into()
     }
 
     pub fn jump_to_return(&self) -> Label {
         format!("{}_return", self.name).into()
+    }
+
+    pub fn label_count(&self) -> usize {
+        self.label_map.len()
     }
 
     // Install routines to process return mem_address or temp_buffer in backward/forward.
@@ -1291,7 +1299,7 @@ pub struct LongDataHandler<Label> {
 
 impl<Label> LongDataHandler<Label>
 where
-    Label: Clone + std::fmt::Display + From<String> + PartialEq + Eq + std::hash::Hash,
+    Label: From<String>,
 {
     pub fn new(name: &str, temp_buffer: bool, per_bits: usize) -> Self {
         assert!(1 <= per_bits);
@@ -1326,7 +1334,13 @@ where
     pub fn per_bits(&self) -> usize {
         self.per_bits
     }
+}
 
+impl<Label> LongDataHandler<Label>
+where
+    Label: Clone + std::fmt::Display + From<String> + PartialEq + Eq + std::hash::Hash,
+    MinInfRel<Label>: From<Label>,
+{
     // Chunk scheme:
     // Chunk4V1:
     //    chunk4_v1:
@@ -1377,7 +1391,7 @@ where
             let nextch = if i + 1 < len8 {
                 Some((
                     u64::from_le_bytes(data[(i + 1) << 3..(i + 2) << 3].try_into().unwrap()),
-                    64,
+                    64u8,
                 ))
             } else if (len8 << 3) != len8 || last_bits != 0 {
                 let mut d = [0; 8];
@@ -1385,12 +1399,33 @@ where
                 Some((
                     u64::from_le_bytes(d)
                         | (u64::from(last) & ((1 << last_bits) - 1)) << (len8_rest * 8),
-                    len8_rest * 8 + usize::from(last_bits),
+                    u8::try_from(len8_rest).unwrap() * 8 + last_bits,
                 ))
             } else {
                 None
             };
-            // create_chunk(v, 64, );
+            //
+            let next_label = if let Some((nextv, nextbits)) = nextch {
+                if nextbits >= 4 {
+                    if let Some(rh) = self.chunks.get(&(nextv, nextbits)) {
+                        // if this same then must add 1 extra label
+                        rh.jump_to_next_call(usize::from(nextv == v && nextbits == 64))
+                    } else {
+                        let l = self.chunk_label(nextv, nextbits);
+                        RoutineHandler::jump_to_first_call(l)
+                    }
+                } else {
+                    // special little chunk
+                    format!(
+                        "{}_lastchunk_{}_{}_{}",
+                        self.name, nextv, nextbits, self.count
+                    )
+                    .into()
+                }
+            } else {
+                jump.clone()
+            };
+            self.create_chunk(v, 64, next_label);
         }
         self.count += 1;
         Ok(jump.clone())
