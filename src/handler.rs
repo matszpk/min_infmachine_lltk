@@ -1466,7 +1466,7 @@ where
             self.create_chunk(v, bits, jump.clone());
         }
         self.count += 1;
-        Ok(jump.clone())
+        Ok(start)
     }
 
     pub fn add_data<L>(&mut self, data: (&[u8], u8, u8), jump: L) -> Label
