@@ -78,31 +78,27 @@ where
             forward,
         }
     }
-    pub fn new_mem_address_backward_r<L>(name: &str, rlabel: L) -> Self
-    where
-        Label: From<L>,
-    {
-        Self::new_r(name, rlabel, false, false)
-    }
-    pub fn new_mem_address_forward_r<L>(name: &str, rlabel: L) -> Self
-    where
-        Label: From<L>,
-    {
-        Self::new_r(name, rlabel, false, true)
-    }
-    pub fn new_temp_buffer_backward_r<L>(name: &str, rlabel: L) -> Self
-    where
-        Label: From<L>,
-    {
-        Self::new_r(name, rlabel, true, false)
-    }
-    pub fn new_temp_buffer_forward_r<L>(name: &str, rlabel: L) -> Self
-    where
-        Label: From<L>,
-    {
-        Self::new_r(name, rlabel, true, true)
+    pub fn new_rl(name: Label, rlabel: Label, temp_buffer: bool, forward: bool) -> Self {
+        Self {
+            name,
+            routine_label: Some(rlabel),
+            label_map: HashMap::new(),
+            labels: vec![],
+            temp_buffer,
+            forward,
+        }
     }
 
+    pub fn new_ll(name: Label, temp_buffer: bool, forward: bool) -> Self {
+        Self {
+            name,
+            routine_label: None,
+            label_map: HashMap::new(),
+            labels: vec![],
+            temp_buffer,
+            forward,
+        }
+    }
     pub fn new_l<L>(name: L, temp_buffer: bool, forward: bool) -> Self
     where
         Label: From<L>,
@@ -157,14 +153,11 @@ where
         self.forward
     }
 
-    pub fn try_add_label<L>(
+    pub fn try_add_label_l(
         &mut self,
         label_name: &str,
-        label: L,
-    ) -> Result<(), RoutineHandlerSimpleError>
-    where
-        Label: From<L>,
-    {
+        label: Label,
+    ) -> Result<(), RoutineHandlerSimpleError> {
         let count = self.label_map.len();
         if self
             .label_map
@@ -176,8 +169,19 @@ where
                 label_name.to_string(),
             ));
         }
-        self.labels.push(label.into());
+        self.labels.push(label);
         Ok(())
+    }
+
+    pub fn try_add_label<L>(
+        &mut self,
+        label_name: &str,
+        label: L,
+    ) -> Result<(), RoutineHandlerSimpleError>
+    where
+        Label: From<L>,
+    {
+        self.try_add_label_l(label_name, label.into())
     }
 
     pub fn add_label<L>(&mut self, label_name: &str, label: L)
@@ -1374,8 +1378,7 @@ where
         let ch_label = self.chunk_label(data, bits);
         if bits.count_ones() == 1 {
             if bits > 4 {
-                if let Some(rh) = self.chunks.get_mut(&(data, bits)) {
-                } else {
+                if !self.chunks.contains_key(&(data, bits)) {
                     // if new chunk then create smaller parts
                     let data_l = data & ((1 << (bits >> 1)) - 1);
                     let data_h = data >> (bits >> 1);
@@ -1391,19 +1394,32 @@ where
                     self.create_chunk(data_h, bits >> 1, ret_label);
                     self.chunks.insert(
                         (data, bits),
-                        RoutineHandler::new_r(
-                            &ch_label.to_string(),
-                            chunk_start.to_string(),
+                        RoutineHandler::new_rl(
+                            ch_label,
+                            chunk_start,
                             !self.temp_buffer, // stack in other place than destination
                             true,
                         ),
                     );
                 }
-            } else {
+            } else if !self.chunks.contains_key(&(data, bits)) {
                 // single 4-bit chunk
+                self.chunks.insert(
+                    (data, bits),
+                    RoutineHandler::new_ll(
+                        ch_label,
+                        !self.temp_buffer, // stack in other place than destination
+                        true,
+                    ),
+                );
             }
-            jump
+            let rh = self.chunks.get_mut(&(data, bits)).unwrap();
+            let l = format!("{}", rh.label_count());
+            let call_l = rh.jump_to_next_call(0);
+            rh.try_add_label_l(&l, jump.clone()).unwrap();
+            call_l
         } else {
+            // TODO:
             jump
         }
     }
