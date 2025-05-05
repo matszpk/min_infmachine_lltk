@@ -1461,6 +1461,12 @@ where
             )
             .into()
         } else {
+            let data8 = u8::try_from(data).unwrap();
+            if let Some(list) = self.last_chunks.get_mut(&(data8, bits)) {
+                list.push(self.count);
+            } else {
+                self.last_chunks.insert((data8, bits), vec![self.count]);
+            }
             format!("{}_lastchunk_{}_{}_{}", self.name, data, bits, self.count).into()
         }
     }
