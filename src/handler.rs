@@ -8,6 +8,7 @@ use std::collections::HashMap;
 #[derive(Clone, Debug)]
 pub struct RoutineHandler<Label> {
     name: Label,
+    routine_label: Option<Label>,
     label_map: HashMap<String, usize>,
     labels: Vec<Label>,
     // temp_buffer - if true then temp_buffer else mem_address.
@@ -44,6 +45,7 @@ where
     pub fn new(name: &str, temp_buffer: bool, forward: bool) -> Self {
         Self {
             name: name.to_string().into(),
+            routine_label: None,
             label_map: HashMap::new(),
             labels: vec![],
             temp_buffer,
@@ -63,12 +65,51 @@ where
         Self::new(name, true, true)
     }
 
+    pub fn new_r<L>(name: &str, rlabel: L, temp_buffer: bool, forward: bool) -> Self
+    where
+        Label: From<L>,
+    {
+        Self {
+            name: name.to_string().into(),
+            routine_label: Some(rlabel.into()),
+            label_map: HashMap::new(),
+            labels: vec![],
+            temp_buffer,
+            forward,
+        }
+    }
+    pub fn new_mem_address_backward_r<L>(name: &str, rlabel: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_r(name, rlabel, false, false)
+    }
+    pub fn new_mem_address_forward_r<L>(name: &str, rlabel: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_r(name, rlabel, false, true)
+    }
+    pub fn new_temp_buffer_backward_r<L>(name: &str, rlabel: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_r(name, rlabel, true, false)
+    }
+    pub fn new_temp_buffer_forward_r<L>(name: &str, rlabel: L) -> Self
+    where
+        Label: From<L>,
+    {
+        Self::new_r(name, rlabel, true, true)
+    }
+
     pub fn new_l<L>(name: L, temp_buffer: bool, forward: bool) -> Self
     where
         Label: From<L>,
     {
         Self {
             name: name.into(),
+            routine_label: None,
             label_map: HashMap::new(),
             labels: vec![],
             temp_buffer,
@@ -102,6 +143,10 @@ where
 
     pub fn name(&self) -> &Label {
         &self.name
+    }
+
+    pub fn routine_label(&self) -> &Label {
+        self.routine_label.as_ref().unwrap_or(&self.name)
     }
 
     pub fn temp_buffer(&self) -> bool {
@@ -283,6 +328,7 @@ where
                 MINF_MARW1,
             )
         };
+        let routine_label = self.routine_label();
         if return_bits == 0 {
             let label = if return_bits != 0 {
                 format!("{}_putret_{1}_{2:01$b}", self.name, 0, 0)
@@ -296,8 +342,8 @@ where
                 (
                     MINF_MR,
                     MINF_MR,
-                    self.name.clone().into(),
-                    self.name.clone().into(),
+                    routine_label.clone().into(),
+                    routine_label.clone().into(),
                 )
                     .into(),
             )?;
@@ -322,7 +368,13 @@ where
                     self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()).into())?;
                     self.b_instr(
                         builder,
-                        (xxb, xxb, self.name.clone().into(), self.name.clone().into()).into(),
+                        (
+                            xxb,
+                            xxb,
+                            routine_label.clone().into(),
+                            routine_label.clone().into(),
+                        )
+                            .into(),
                     )?;
                 } else {
                     // if not last bit then jump to state in next stage.
@@ -1229,6 +1281,7 @@ enum LongDataPlace<Label, ParentPlace> {
 #[derive(Clone, Debug)]
 pub struct LongDataHandler<Label> {
     name: Label,
+    count: u64,
     temp_buffer: bool,
     per_bits: usize,
     chunks: HashMap<(u64, u8), RoutineHandler<Label>>,
@@ -1242,6 +1295,7 @@ where
         assert!(1 <= per_bits);
         Self {
             name: name.to_string().into(),
+            count: 0,
             temp_buffer,
             per_bits,
             chunks: HashMap::new(),
@@ -1254,6 +1308,7 @@ where
         assert!(1 <= per_bits);
         Self {
             name: name.into(),
+            count: 0,
             temp_buffer,
             per_bits,
             chunks: HashMap::new(),
@@ -1268,16 +1323,49 @@ where
         self.per_bits
     }
 
+    // Chunk scheme:
+    // Chunk4V1:
+    //    chunk4_v1:
+    //       code_v1
+    // Chunk4V2:
+    //    chunk4_v2:
+    //       code_v2
+    // Chunk8_V1V2:
+    //    chunk4_v1_rh.add_label("0", "chunk4_v2_putret_0") -> Chunk8_V1V2_start
+    //    chunk4_v2_rh.add_label("0", "chunk8_v1v2_return")
+    //    chunk8_v1v2.new(Chunk8_V1V2_start)
+    // Chunk8_V3V4:
+    //    chunk4_v3_rh.add_label("0", "chunk4_v4_putret_0") -> Chunk8_V3V4_start
+    //    chunk4_v4_rh.add_label("0", "chunk8_v3v4_return")
+    //    chunk8_v3v4.new(Chunk8_V3V4_start)
+    // Chunk16_V1V2V3V4:
+    //    chunk8_v1v2_rh.add_label("0", "chunk8_v3v4_putret_0") -> Chunk16_V1V2V3V4_start
+    //    chunk8_v3v4_rh.add_label("0", "chunk8_v3v4_return")
+    //    chunk16_v1v2v3v4.new(Chunk16_V1V2V3V4_start)
+
+    // returns label of start chunk, jump after chunk
+    fn create_chunk(data: u64, bits: u8, jump: Label) -> Label {
+        jump
+    }
+
     // data in form: (data_bytes, data_bits, bits_number)
     pub fn try_add_data<L>(
         &mut self,
-        data: (&[u8], u8, u8),
+        (data, last, last_bits): (&[u8], u8, u8),
         jump: L,
     ) -> Result<Label, LongDataSetError>
     where
         Label: From<L>,
     {
+        if last_bits > 7 {
+            return Err(LongDataSetError::LastBitsOutOfRange);
+        }
         let jump = Label::from(jump);
+        let len = data.len();
+        let len8 = len & !7;
+        // for (i, v) in data[0..len8].chunks(8).enumerate() {
+        //     create_chunk(v, 64, );
+        // }
         Ok(jump.clone())
     }
 
