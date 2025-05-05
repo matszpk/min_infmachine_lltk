@@ -214,6 +214,10 @@ where
         format!("{}_return", self.name).into()
     }
 
+    pub fn jump_to_return_before(name: Label) -> Label {
+        format!("{}_return", name).into()
+    }
+
     pub fn label_count(&self) -> usize {
         self.label_map.len()
     }
@@ -1367,7 +1371,41 @@ where
 
     // returns label of start chunk, jump after chunk
     fn create_chunk(&mut self, data: u64, bits: u8, jump: Label) -> Label {
-        jump
+        let ch_label = self.chunk_label(data, bits);
+        if bits.count_ones() == 1 {
+            if bits > 4 {
+                if let Some(rh) = self.chunks.get_mut(&(data, bits)) {
+                } else {
+                    // if new chunk then create smaller parts
+                    let data_l = data & ((1 << (bits >> 1)) - 1);
+                    let data_h = data >> (bits >> 1);
+                    let next_label = if let Some(rh) = self.chunks.get(&(data_h, bits)) {
+                        // if this same then must add 1 extra label
+                        rh.jump_to_next_call(usize::from(data_l == data_h))
+                    } else {
+                        let l = self.chunk_label(data_h, bits >> 1);
+                        RoutineHandler::jump_to_first_call(l)
+                    };
+                    let chunk_start = self.create_chunk(data_l, bits >> 1, next_label);
+                    let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
+                    self.create_chunk(data_h, bits >> 1, ret_label);
+                    self.chunks.insert(
+                        (data, bits),
+                        RoutineHandler::new_r(
+                            &ch_label.to_string(),
+                            chunk_start.to_string(),
+                            !self.temp_buffer, // stack in other place than destination
+                            true,
+                        ),
+                    );
+                }
+            } else {
+                // single 4-bit chunk
+            }
+            jump
+        } else {
+            jump
+        }
     }
 
     // data in form: (data_bytes, data_bits, bits_number)
