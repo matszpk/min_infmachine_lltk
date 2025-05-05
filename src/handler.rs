@@ -1419,7 +1419,6 @@ where
             rh.try_add_label_l(&l, jump).unwrap();
             call_l
         } else if bits > 4 {
-            // TODO:
             let bits_last_pos = u8::BITS - bits.leading_zeros() - 1;
             let l_bits = 1 << bits_last_pos;
             let h_bits = bits - l_bits;
