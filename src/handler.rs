@@ -210,8 +210,8 @@ where
         format!("{}_putret_x_{:b}", self.name, self.label_map.len() + extra).into()
     }
 
-    pub fn jump_to_first_call(name: Label) -> Label {
-        format!("{}_putret_x_{:b}", name, 0).into()
+    pub fn jump_to_first_call(name: Label, extra: usize) -> Label {
+        format!("{}_putret_x_{:b}", name, extra).into()
     }
 
     pub fn jump_to_return(&self) -> Label {
@@ -1382,12 +1382,12 @@ where
                     // if new chunk then create smaller parts
                     let data_l = data & ((1 << (bits >> 1)) - 1);
                     let data_h = data >> (bits >> 1);
-                    let next_label = if let Some(rh) = self.chunks.get(&(data_h, bits)) {
+                    let next_label = if let Some(rh) = self.chunks.get(&(data_h, bits >> 1)) {
                         // if this same then must add 1 extra label
                         rh.jump_to_next_call(usize::from(data_l == data_h))
                     } else {
                         let l = self.chunk_label(data_h, bits >> 1);
-                        RoutineHandler::jump_to_first_call(l)
+                        RoutineHandler::jump_to_first_call(l, usize::from(data_l == data_h))
                     };
                     let chunk_start = self.create_chunk(data_l, bits >> 1, next_label);
                     let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
@@ -1416,10 +1416,46 @@ where
             let rh = self.chunks.get_mut(&(data, bits)).unwrap();
             let l = format!("{}", rh.label_count());
             let call_l = rh.jump_to_next_call(0);
-            rh.try_add_label_l(&l, jump.clone()).unwrap();
+            rh.try_add_label_l(&l, jump).unwrap();
             call_l
-        } else {
+        } else if bits > 4 {
             // TODO:
+            let bits_last_pos = u8::BITS - bits.leading_zeros() - 1;
+            let l_bits = 1 << bits_last_pos;
+            let h_bits = bits - l_bits;
+            let data_l = data & ((1 << l_bits) - 1);
+            let data_h = data >> (l_bits);
+            let next_label = if h_bits >= 4 {
+                if let Some(rh) = self.chunks.get(&(data_h, bits)) {
+                    // if this same then must add 1 extra label
+                    rh.jump_to_next_call(0)
+                } else {
+                    let l = self.chunk_label(data_h, bits >> 1);
+                    RoutineHandler::jump_to_first_call(l, 0)
+                }
+            } else {
+                format!(
+                    "{}_intlastchunk_{}_{}_{}_{}",
+                    self.name, ch_label, data_h, h_bits, self.count
+                )
+                .into()
+            };
+            let chunk_start = self.create_chunk(data_l, l_bits, next_label);
+            if h_bits >= 4 {
+                let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
+                self.create_chunk(data_h, bits >> 1, ret_label);
+            }
+            self.chunks.insert(
+                (data, bits),
+                RoutineHandler::new_rl(
+                    ch_label,
+                    chunk_start,
+                    !self.temp_buffer, // stack in other place than destination
+                    true,
+                ),
+            );
+            jump
+        } else {
             jump
         }
     }
@@ -1436,6 +1472,7 @@ where
         if last_bits > 7 {
             return Err(LongDataSetError::LastBitsOutOfRange);
         }
+        let last = last & ((1 << last_bits) - 1);
         let jump = Label::from(jump);
         let len = data.len();
         let len8 = len >> 3;
@@ -1444,7 +1481,7 @@ where
         let start = if len8 != 0 {
             let v = u64::from_le_bytes(data[0..8].try_into().unwrap());
             let l = self.chunk_label(v, 64);
-            RoutineHandler::jump_to_first_call(l)
+            RoutineHandler::jump_to_first_call(l, 0)
         } else if len != 0 && last_bits != 7 {
             if len != 0 || last_bits >= 4 {
                 let mut d = [0; 8];
@@ -1455,7 +1492,7 @@ where
                     u8::try_from(len8_rest).unwrap() * 8 + last_bits,
                 );
                 let l = self.chunk_label(v, bits);
-                RoutineHandler::jump_to_first_call(l)
+                RoutineHandler::jump_to_first_call(l, 0)
             } else {
                 format!(
                     "{}_lastchunk_{}_{}_{}",
@@ -1493,7 +1530,10 @@ where
                         rh.jump_to_next_call(usize::from(nextv == v && nextbits == 64))
                     } else {
                         let l = self.chunk_label(nextv, nextbits);
-                        RoutineHandler::jump_to_first_call(l)
+                        RoutineHandler::jump_to_first_call(
+                            l,
+                            usize::from(nextv == v && nextbits == 64),
+                        )
                     }
                 } else {
                     // special little chunk
