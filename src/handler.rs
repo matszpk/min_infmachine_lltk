@@ -1347,8 +1347,12 @@ where
     //    chunk8_v3v4_rh.add_label("0", "chunk8_v3v4_return")
     //    chunk16_v1v2v3v4.new(Chunk16_V1V2V3V4_start)
 
+    fn chunk_label(&mut self, data: u64, bits: u8) -> Label {
+        format!("{}_chunk_{:x}_{}", self.name, data, bits).into()
+    }
+
     // returns label of start chunk, jump after chunk
-    fn create_chunk(data: u64, bits: u8, jump: Label) -> Label {
+    fn create_chunk(&mut self, data: u64, bits: u8, jump: Label) -> Label {
         jump
     }
 
@@ -1366,10 +1370,28 @@ where
         }
         let jump = Label::from(jump);
         let len = data.len();
-        let len8 = len & !7;
-        // for (i, v) in data[0..len8].chunks(8).enumerate() {
-        //     create_chunk(v, 64, );
-        // }
+        let len8 = len >> 3;
+        let len8_rest = len - (len8 << 3);
+        for i in 0..len8 {
+            let v = u64::from_le_bytes(data[i << 3..(i + 1) << 3].try_into().unwrap());
+            let nextch = if i + 1 < len8 {
+                Some((
+                    u64::from_le_bytes(data[(i + 1) << 3..(i + 2) << 3].try_into().unwrap()),
+                    64,
+                ))
+            } else if (len8 << 3) != len8 || last_bits != 0 {
+                let mut d = [0; 8];
+                d[0..len8_rest].copy_from_slice(&data[(len8 << 3)..]);
+                Some((
+                    u64::from_le_bytes(d)
+                        | (u64::from(last) & ((1 << last_bits) - 1)) << (len8_rest * 8),
+                    len8_rest * 8 + usize::from(last_bits),
+                ))
+            } else {
+                None
+            };
+            // create_chunk(v, 64, );
+        }
         self.count += 1;
         Ok(jump.clone())
     }
