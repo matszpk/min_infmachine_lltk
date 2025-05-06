@@ -294,10 +294,10 @@ where
     }
 
     #[inline]
-    fn b_instr<Builder, Instr>(
+    fn b_instr<Builder, Instr, I>(
         &self,
         builder: &mut Builder,
-        instr: Instr,
+        instr: I,
     ) -> Result<
         (),
         RoutineHandlerError<
@@ -307,6 +307,7 @@ where
     >
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<I>,
     {
         builder
             .try_add_instr(instr)
@@ -360,8 +361,7 @@ where
                     MINF_MR,
                     routine_label.clone().into(),
                     routine_label.clone().into(),
-                )
-                    .into(),
+                ),
             )?;
             return Ok(());
         }
@@ -381,7 +381,7 @@ where
                 let rw = if bit { xxrw1 } else { xxrw0 };
                 if b + 1 == return_bits {
                     // if last stage then jump to routine.
-                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()).into())?;
+                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
                     self.b_instr(
                         builder,
                         (
@@ -389,8 +389,7 @@ where
                             xxb,
                             routine_label.clone().into(),
                             routine_label.clone().into(),
-                        )
-                            .into(),
+                        ),
                     )?;
                 } else {
                     // if not last bit then jump to state in next stage.
@@ -400,11 +399,8 @@ where
                         format!("{}_putret_x_{:b}", self.name, id_shifted)
                     }
                     .into();
-                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()).into())?;
-                    self.b_instr(
-                        builder,
-                        (xxb, xxb, label.clone().into(), label.into()).into(),
-                    )?;
+                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
+                    self.b_instr(builder, (xxb, xxb, label.clone().into(), label.into()))?;
                 }
             }
         }
@@ -438,8 +434,7 @@ where
                     MINF_MR,
                     self.labels[0].clone().into(),
                     self.labels[0].clone().into(),
-                )
-                    .into(),
+                ),
             )?;
             return Ok(());
         }
@@ -449,7 +444,7 @@ where
             (MINF_MARW0, if self.forward { MINF_MAB } else { MINF_MARF })
         };
         let label_num = self.label_map.len();
-        self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()).into())?;
+        self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()))?;
         for b in (0..return_bits).rev() {
             for id_shifted in 0..((label_num + ((1 << (b + 1)) - 1)) >> (b + 1)) {
                 let id = id_shifted << (b + 1);
@@ -457,7 +452,7 @@ where
                 let root_name =
                     format!("{}_return_id_{1}_{2:01$b}", self.name, level, id_shifted).into();
                 self.b_label(builder, root_name)?;
-                self.b_instr(builder, (xxrw0, xxrw0, 1isize.into(), 1isize.into()).into())?;
+                self.b_instr(builder, (xxrw0, xxrw0, 1isize.into(), 1isize.into()))?;
                 let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
                 if b != 0 {
                     let child0_name: Label = format!(
@@ -478,10 +473,7 @@ where
                     } else {
                         child0_name.clone()
                     };
-                    self.b_instr(
-                        builder,
-                        (xxb, xxb, child0_name.into(), child1_name.into()).into(),
-                    )?;
+                    self.b_instr(builder, (xxb, xxb, child0_name.into(), child1_name.into()))?;
                 } else {
                     let next_label = if id + 1 < label_num {
                         self.labels[id + 1].clone()
@@ -495,8 +487,7 @@ where
                             MINF_MR,
                             self.labels[id].clone().into(),
                             next_label.into(),
-                        )
-                            .into(),
+                        ),
                     )?;
                 }
             }
@@ -949,10 +940,10 @@ where
     }
 
     #[inline]
-    fn b_instr<Builder, Instr>(
+    fn b_instr<Builder, Instr, I>(
         &self,
         builder: &mut Builder,
-        instr: Instr,
+        instr: I,
     ) -> Result<
         (),
         DataHandlerError<
@@ -962,6 +953,7 @@ where
     >
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<I>,
     {
         builder
             .try_add_instr(instr)
@@ -991,8 +983,7 @@ where
                     MINF_MR,
                     self.name.clone().into(),
                     self.name.clone().into(),
-                )
-                    .into(),
+                ),
             )?;
             return Ok(());
         }
@@ -1007,10 +998,10 @@ where
                 if *used {
                     let label =
                         format!("{}_putdata_{1}_{2:01$b}", self.name, level + 1, id_shifted);
-                    self.b_label(builder, label.into())?;
+                    self.b_label(builder, label)?;
                     let bit = (id_shifted & 1) != 0;
                     let rw = if bit { xxrw1 } else { xxrw0 };
-                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()).into())?;
+                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
                     if level == 0 {
                         // if last stage then jump to routine.
                         self.b_instr(
@@ -1020,8 +1011,7 @@ where
                                 xxmv,
                                 self.jump.clone().into(),
                                 self.jump.clone().into(),
-                            )
-                                .into(),
+                            ),
                         )?;
                     } else {
                         // if not last bit then jump to state in next stage.
@@ -1030,7 +1020,7 @@ where
                                 .into();
                         self.b_instr(
                             builder,
-                            (xxmv, xxmv, label.clone().into(), label.clone().into()).into(),
+                            (xxmv, xxmv, label.clone().into(), label.clone().into()),
                         )?;
                     }
                 }
@@ -1138,10 +1128,10 @@ where
     }
 
     #[inline]
-    fn b_instr<Builder, Instr>(
+    fn b_instr<Builder, Instr, I>(
         &self,
         builder: &mut Builder,
-        instr: Instr,
+        instr: I,
     ) -> Result<
         (),
         IndirectJumpHandlerError<
@@ -1151,6 +1141,7 @@ where
     >
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<I>,
     {
         builder
             .try_add_instr(instr)
@@ -1200,8 +1191,7 @@ where
                     MINF_MR,
                     self.labels[0].clone().into(),
                     self.labels[0].clone().into(),
-                )
-                    .into(),
+                ),
             )?;
             return Ok(());
         }
@@ -1211,7 +1201,7 @@ where
             (MINF_MARW0, MINF_MAB)
         };
         let label_num = self.labels.len();
-        self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()).into())?;
+        self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()))?;
         for b in (0..jump_bits).rev() {
             for id_shifted in 0..((label_num + ((1 << (b + 1)) - 1)) >> (b + 1)) {
                 let id = id_shifted << (b + 1);
@@ -1219,7 +1209,7 @@ where
                 let root_name =
                     format!("{}_indjump_id_{1}_{2:01$b}", self.name, level, id_shifted).into();
                 self.b_label(builder, root_name)?;
-                self.b_instr(builder, (xxrw0, xxrw0, 1isize.into(), 1isize.into()).into())?;
+                self.b_instr(builder, (xxrw0, xxrw0, 1isize.into(), 1isize.into()))?;
                 let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
                 if b != 0 {
                     let child0_name: Label = format!(
@@ -1240,10 +1230,7 @@ where
                     } else {
                         child0_name.clone()
                     };
-                    self.b_instr(
-                        builder,
-                        (xxb, xxb, child0_name.into(), child1_name.into()).into(),
-                    )?;
+                    self.b_instr(builder, (xxb, xxb, child0_name.into(), child1_name.into()))?;
                 } else {
                     let next_label = if id + 1 < label_num {
                         self.labels[id + 1].clone()
@@ -1257,8 +1244,7 @@ where
                             MINF_MR,
                             self.labels[id].clone().into(),
                             next_label.into(),
-                        )
-                            .into(),
+                        ),
                     )?;
                 }
             }
@@ -1607,10 +1593,10 @@ where
     }
 
     #[inline]
-    fn b_instr<Builder, Instr>(
+    fn b_instr<Builder, Instr, I>(
         &self,
         builder: &mut Builder,
-        instr: Instr,
+        instr: I,
     ) -> Result<
         (),
         LongDataHandlerError<
@@ -1620,11 +1606,54 @@ where
     >
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<I>,
     {
         builder
             .try_add_instr(instr)
             .map_err(|e| LongDataHandlerError::BuilderError(self.name.to_string(), e))
     }
+
+    // pub fn gen_data_code<Builder, Instr>(
+    //     self,
+    //     builder: &mut Builder,
+    //     data: u64,
+    //     bits: u8,
+    //     jump: Option<Label>,
+    // ) -> Result<
+    //     (),
+    //     LongDataHandlerError<
+    //         <Builder as MinInfLabelTrait<Label>>::Error,
+    //         <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    //     >,
+    // >
+    // where
+    //     Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    //     Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    // {
+    //     let (rw0, rw1, rf) = if self.temp_buffer {
+    //         (MINF_TBRW0, MINF_TBRW1, MINF_TBRF)
+    //     } else {
+    //         (MINF_MARW0, MINF_MARW1, MINF_MARF)
+    //     };
+    //     for bit in 0..bits {
+    //         let dv = ((data >> bit) & 1) != 0;
+    //         let xrw = if dv { rw1 } else { rw0 };
+    //         self.b_instr(builder, (xrw, xrw, 1isize.into(), 1isize.into()));
+    //         for _ in 0..self.per_bits - 1 {
+    //             self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()));
+    //         }
+    //         if bit == bits - 1 {
+    //             if let Some(jump) = jump.as_ref() {
+    //                 self.b_instr(builder, (rf, rf, jump.clone().into(), jump.clone().into()));
+    //             } else {
+    //                 self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()));
+    //             }
+    //         } else {
+    //             self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()));
+    //         }
+    //     }
+    //     Ok(())
+    // }
 
     pub fn try_install<Builder, Instr>(
         self,
