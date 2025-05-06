@@ -559,11 +559,13 @@ fn run_long_data_handler_run_test(temp_buffer: bool, per_bits: usize, data: (&[u
 fn test_long_data_handler_run() {
     for temp_buffer in [false, true] {
         for per_bits in 1..=5 {
-            run_long_data_handler_run_test(
-                temp_buffer,
-                per_bits,
+            for data in [
                 (&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef][..], 0, 0),
-            );
+                (&[0x8c, 0x04, 0x9d, 0x15, 0xae, 0x26, 0xbf, 0x37][..], 0, 0),
+                (&[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3][..], 0, 0),
+            ] {
+                run_long_data_handler_run_test(temp_buffer, per_bits, data);
+            }
         }
     }
 }
