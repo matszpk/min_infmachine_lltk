@@ -230,7 +230,7 @@ where
     // Return id used to determine return state will be stored before
     // current positon of MA/TB. Return id will be read in forward/backward direction.
     // After reading return id MA/TB will be after return_address.
-    pub fn try_install_return<Builder, Instr>(
+    pub fn try_install<Builder, Instr>(
         self,
         return_bits: Option<usize>,
         builder: &mut Builder,
@@ -261,14 +261,14 @@ where
         self.try_install_return_return(return_bits, builder)
     }
 
-    pub fn install_return<Builder, Instr>(self, return_bits: Option<usize>, builder: &mut Builder)
+    pub fn install<Builder, Instr>(self, return_bits: Option<usize>, builder: &mut Builder)
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install_return(return_bits, builder).unwrap();
+        self.try_install(return_bits, builder).unwrap();
     }
 
     #[inline]
@@ -968,7 +968,7 @@ where
             .map_err(|e| DataHandlerError::BuilderError(self.name.to_string(), e))
     }
 
-    pub fn try_install_data<Builder, Instr>(
+    pub fn try_install<Builder, Instr>(
         self,
         builder: &mut Builder,
     ) -> Result<
@@ -1040,7 +1040,7 @@ where
         Ok(())
     }
 
-    pub fn install_data<Builder, Instr>(self, builder: &mut Builder)
+    pub fn install<Builder, Instr>(self, builder: &mut Builder)
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
@@ -1048,7 +1048,7 @@ where
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install_data(builder).unwrap();
+        self.try_install(builder).unwrap();
     }
 }
 
@@ -1157,7 +1157,7 @@ where
             .map_err(|e| IndirectJumpHandlerError::BuilderError(self.name.to_string(), e))
     }
 
-    pub fn try_install_jump<Builder, Instr>(
+    pub fn try_install<Builder, Instr>(
         self,
         jump_bits: Option<usize>,
         builder: &mut Builder,
@@ -1266,7 +1266,7 @@ where
         Ok(())
     }
 
-    pub fn install_jump<Builder, Instr>(self, jump_bits: Option<usize>, builder: &mut Builder)
+    pub fn install<Builder, Instr>(self, jump_bits: Option<usize>, builder: &mut Builder)
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
@@ -1274,7 +1274,7 @@ where
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install_jump(jump_bits, builder).unwrap();
+        self.try_install(jump_bits, builder).unwrap();
     }
 }
 
@@ -1626,7 +1626,7 @@ where
             .map_err(|e| LongDataHandlerError::BuilderError(self.name.to_string(), e))
     }
 
-    pub fn try_install_data<Builder, Instr>(
+    pub fn try_install<Builder, Instr>(
         self,
         builder: &mut Builder,
     ) -> Result<
@@ -1641,7 +1641,7 @@ where
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
         for (key, rh) in self.chunks {
-            rh.try_install_return(None, builder)
+            rh.try_install(None, builder)
                 .map_err(|x| LongDataHandlerError::RoutineHandlerError(self.name.to_string(), x))?;
             // last_bits in form: 0b1....00xx
             if (key.1 & !3).count_ones() == 1 && (key.1 & 3) != 0 {

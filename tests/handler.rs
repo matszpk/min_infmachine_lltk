@@ -34,7 +34,7 @@ fn gen_return_handler_code(
             builder.l(cretlabel.clone());
             builder.i(MINF_MR);
         }
-        ret_handler.install_return(Some(return_bits), &mut builder);
+        ret_handler.install(Some(return_bits), &mut builder);
         builder
     })
 }
@@ -180,7 +180,7 @@ fn gen_return_handler_code_rcall(
             routine_call_01(&mut ret_handler, &mut builder, MINF_MR);
             builder.i(MINF_MR);
         }
-        ret_handler.install_return(Some(return_bits), &mut builder);
+        ret_handler.install(Some(return_bits), &mut builder);
         builder
     })
 }
@@ -262,7 +262,7 @@ fn gen_return_handler_run_test(
             builder.l("stop_step");
         }
     }
-    ret_handler.install_return(Some(return_bits), &mut builder);
+    ret_handler.install(Some(return_bits), &mut builder);
     if number == 0 {
         builder.l(&start_label);
     }
@@ -348,7 +348,7 @@ fn gen_data_handler_code(data_bits: usize, values: &[usize], temp_buffer: bool) 
         for v in values {
             dh.put_data(*v);
         }
-        dh.install_data(&mut builder);
+        dh.install(&mut builder);
         builder.l("end");
         builder.i(MINF_STOP);
         builder
@@ -420,7 +420,7 @@ fn gen_indirect_jump_handler_run_test(
             builder.l("stop_step");
         }
     }
-    jump_handler.install_jump(Some(jump_bits), &mut builder);
+    jump_handler.install(Some(jump_bits), &mut builder);
     builder.i(MINF_STOP);
     let (code, labels) = builder.try_to_code().unwrap();
     // eprintln!("Code: {:?}", code);
