@@ -557,7 +557,7 @@ fn run_long_data_handler_run_test(temp_buffer: bool, per_bits: usize, data: (&[u
         let bit = i * per_bits;
         assert_eq!(
             expv,
-            ((res_data[bit >> 5] >> (bit & 31)) & 1) != 0,
+            ((res_data.get(bit >> 5).unwrap_or(&0) >> (bit & 31)) & 1) != 0,
             "{} {} ({:?}, {}, {})",
             temp_buffer,
             per_bits,
@@ -569,7 +569,7 @@ fn run_long_data_handler_run_test(temp_buffer: bool, per_bits: usize, data: (&[u
             let bit = i * per_bits + j;
             assert_eq!(
                 false,
-                ((res_data[bit >> 5] >> (bit & 31)) & 1) != 0,
+                ((res_data.get(bit >> 5).unwrap_or(&0) >> (bit & 31)) & 1) != 0,
                 "{} {} ({:?}, {}, {})",
                 temp_buffer,
                 per_bits,
@@ -592,6 +592,8 @@ fn test_long_data_handler_run() {
                 (&[0x21, 0x63, 0x72, 0x63, 0x21, 0x63, 0x72, 0x63][..], 0, 0),
                 (&[0x22, 0x53, 0x44, 0x2a, 0x3b, 0x51, 0x55, 0x66][..], 0, 0),
                 (&[0x22, 0x53, 0x44, 0x3b, 0x3b, 0x51, 0x22, 0x53][..], 0, 0),
+                (&[0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00][..], 0, 0),
+                (&[0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44][..], 0, 0),
                 // longer
                 (
                     &[
