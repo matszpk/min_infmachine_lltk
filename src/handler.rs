@@ -1333,6 +1333,12 @@ where
     }
 }
 
+#[derive(Clone, Debug)]
+enum ChunkJump<Label> {
+    Label(Label),
+    Chunk(u64, u8),
+}
+
 impl<Label> LongDataHandler<Label>
 where
     Label: Clone + std::fmt::Display + From<String> + PartialEq + Eq + std::hash::Hash,
@@ -1363,7 +1369,7 @@ where
     }
 
     // returns label of start chunk, jump after chunk
-    fn create_chunk(&mut self, data: u64, bits: u8, jump: Label, inside: bool) -> Label {
+    fn create_chunk(&mut self, data: u64, bits: u8, jump: ChunkJump<Label>, inside: bool) -> Label {
         let ch_label = self.chunk_label(data, bits);
         if bits.count_ones() == 1 {
             if bits > 4 {
@@ -1378,9 +1384,10 @@ where
                         let l = self.chunk_label(data_h, bits >> 1);
                         RoutineHandler::jump_to_first_call(l, usize::from(data_l == data_h))
                     };
-                    let chunk_start = self.create_chunk(data_l, bits >> 1, next_label, true);
+                    let chunk_start =
+                        self.create_chunk(data_l, bits >> 1, ChunkJump::Label(next_label), true);
                     let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
-                    self.create_chunk(data_h, bits >> 1, ret_label, true);
+                    self.create_chunk(data_h, bits >> 1, ChunkJump::Label(ret_label), true);
                     self.chunks.insert(
                         (data, bits),
                         RoutineHandler::new_rl(
@@ -1402,10 +1409,21 @@ where
                     ),
                 );
             }
+            let tlabel = match jump {
+                ChunkJump::Label(jump) => jump,
+                ChunkJump::Chunk(cdata, cbits) => {
+                    if let Some(nrh) = self.chunks.get(&(cdata, cbits)) {
+                        nrh.jump_to_next_call(0)
+                    } else {
+                        let l = self.chunk_label(cdata, cbits);
+                        RoutineHandler::jump_to_first_call(l, 0)
+                    }
+                }
+            };
             let rh = self.chunks.get_mut(&(data, bits)).unwrap();
             let l = format!("{}", rh.label_count());
             let call_l = rh.jump_to_next_call(0);
-            rh.try_add_label_l(&l, jump).unwrap();
+            rh.try_add_label_l(&l, tlabel).unwrap();
             call_l
         } else if bits > 4 {
             let bits_last_pos = u8::BITS - bits.leading_zeros() - 1;
@@ -1414,38 +1432,20 @@ where
             let data_l = data & ((1 << l_bits) - 1);
             let data_h = data >> l_bits;
             let next_label = if h_bits >= 4 {
-                // find smaller chunks in lower part
-                let extra = if h_bits.count_ones() == 1 {
-                    let h_mask = (1 << h_bits) - 1;
-                    let mut extra = 0;
-                    for j in 0..l_bits / h_bits {
-                        if ((data_l >> (j * h_bits)) & h_mask) == data_h {
-                            extra += 1;
-                        }
-                    }
-                    // it includes skipping return_ids for calls in lower part
-                    extra
-                } else {
-                    0
-                };
-                if let Some(rh) = self.chunks.get(&(data_h, h_bits)) {
-                    // if this same then must add 1 extra label
-                    rh.jump_to_next_call(extra)
-                } else {
-                    let l = self.chunk_label(data_h, h_bits);
-                    RoutineHandler::jump_to_first_call(l, extra)
-                }
+                ChunkJump::Chunk(data_h, h_bits)
             } else {
-                format!(
-                    "{}_intlastchunk_{}_{}_{}_{}",
-                    self.name, ch_label, data_h, h_bits, self.count
+                ChunkJump::Label(
+                    format!(
+                        "{}_intlastchunk_{}_{}_{}_{}",
+                        self.name, ch_label, data_h, h_bits, self.count
+                    )
+                    .into(),
                 )
-                .into()
             };
             let chunk_start = self.create_chunk(data_l, l_bits, next_label, true);
             if h_bits >= 4 {
                 let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
-                self.create_chunk(data_h, h_bits, ret_label, true);
+                self.create_chunk(data_h, h_bits, ChunkJump::Label(ret_label), true);
             }
             if !self.chunks.contains_key(&(data, bits)) {
                 self.chunks.insert(
@@ -1458,10 +1458,21 @@ where
                     ),
                 );
             }
+            let tlabel = match jump {
+                ChunkJump::Label(jump) => jump,
+                ChunkJump::Chunk(cdata, cbits) => {
+                    if let Some(nrh) = self.chunks.get(&(cdata, cbits)) {
+                        nrh.jump_to_next_call(0)
+                    } else {
+                        let l = self.chunk_label(cdata, cbits);
+                        RoutineHandler::jump_to_first_call(l, 0)
+                    }
+                }
+            };
             let rh = self.chunks.get_mut(&(data, bits)).unwrap();
             let l = format!("{}", rh.label_count());
             let call_l = rh.jump_to_next_call(0);
-            rh.try_add_label_l(&l, jump).unwrap();
+            rh.try_add_label_l(&l, tlabel).unwrap();
             call_l
         } else if inside {
             format!(
@@ -1568,7 +1579,7 @@ where
             } else {
                 jump.clone()
             };
-            self.create_chunk(v, 64, next_label, false);
+            self.create_chunk(v, 64, ChunkJump::Label(next_label), false);
         }
         // last chunk
         if len8_rest != 0 || last_bits != 0 {
@@ -1579,7 +1590,7 @@ where
                     | (u64::from(last) & ((1 << last_bits) - 1)) << (len8_rest * 8),
                 u8::try_from(len8_rest).unwrap() * 8 + last_bits,
             );
-            self.create_chunk(v, bits, jump.clone(), false);
+            self.create_chunk(v, bits, ChunkJump::Label(jump.clone()), false);
         }
         self.count += 1;
         Ok(start)
