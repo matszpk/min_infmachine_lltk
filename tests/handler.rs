@@ -481,7 +481,6 @@ fn test_indirect_jump_handler_run() {
 }
 
 fn gen_long_data_handler_run_test(
-    jump_bits: usize,
     temp_buffer: bool,
     per_bits: usize,
     data: (&[u8], u8, u8),
@@ -494,6 +493,18 @@ fn gen_long_data_handler_run_test(
     builder.i(MINF_STOP);
     ldh.install(&mut builder);
     let (code, labels) = builder.try_to_code().unwrap();
+    for (i, c) in code.iter().enumerate() {
+        println!("{}: {:?}", i, c);
+    }
     let tbl = to_table(code);
     MinInfMachine::new_with_table(tbl).unwrap()
+}
+
+#[test]
+fn test_long_data_handler_run() {
+    let m = gen_long_data_handler_run_test(
+        false,
+        1,
+        (&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef][..], 0, 0),
+    );
 }

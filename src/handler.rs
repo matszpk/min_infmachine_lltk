@@ -1535,13 +1535,15 @@ where
                             usize::from(nextv == v && nextbits == 64),
                         )
                     }
-                } else {
+                } else if nextbits != 0 {
                     // special little chunk
                     format!(
                         "{}_lastchunk_{}_{}_{}",
                         self.name, nextv, nextbits, self.count
                     )
                     .into()
+                } else {
+                    jump.clone()
                 }
             } else {
                 jump.clone()
