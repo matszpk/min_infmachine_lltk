@@ -1414,12 +1414,26 @@ where
             let data_l = data & ((1 << l_bits) - 1);
             let data_h = data >> l_bits;
             let next_label = if h_bits >= 4 {
-                if let Some(rh) = self.chunks.get(&(data_h, bits)) {
+                // find smaller chunks in lower part
+                let extra = if h_bits.count_ones() == 1 {
+                    let h_mask = (1 << h_bits) - 1;
+                    let mut extra = 0;
+                    for j in 0..l_bits / h_bits {
+                        if ((data_l >> (j * h_bits)) & h_mask) == data_h {
+                            extra += 1;
+                        }
+                    }
+                    // it includes skipping return_ids for calls in lower part
+                    extra
+                } else {
+                    0
+                };
+                if let Some(rh) = self.chunks.get(&(data_h, h_bits)) {
                     // if this same then must add 1 extra label
-                    rh.jump_to_next_call(0)
+                    rh.jump_to_next_call(extra)
                 } else {
                     let l = self.chunk_label(data_h, h_bits);
-                    RoutineHandler::jump_to_first_call(l, 0)
+                    RoutineHandler::jump_to_first_call(l, extra)
                 }
             } else {
                 format!(
@@ -1680,7 +1694,6 @@ where
         let mut chunks = BTreeMap::new();
         std::mem::swap(&mut chunks, &mut self.chunks);
         for (key, rh) in chunks {
-            println!("Install chunk: {:x?}", key);
             // last_bits in form: 0b1....00xx
             let ch_label = self.chunk_label(key.0, key.1);
             if key.1 == 4 {
