@@ -493,12 +493,12 @@ fn gen_long_data_handler_run_test(
     builder.i(MINF_STOP);
     ldh.install(&mut builder);
     let (code, labels) = builder.try_to_code().unwrap();
-    // for (i, c) in code.iter().enumerate() {
-    //     println!("{}: {}", i, c);
-    // }
-    // for (l, p) in labels.iter() {
-    //     println!("{}: {}", l, p);
-    // }
+    for (i, c) in code.iter().enumerate() {
+        println!("{}: {}", i, c);
+    }
+    for (l, p) in labels.iter() {
+        println!("{}: {}", l, p);
+    }
     let tbl = to_table(code);
     MinInfMachine::new_with_table(tbl).unwrap()
 }
@@ -592,6 +592,47 @@ fn test_long_data_handler_run() {
                 (&[0x21, 0x63, 0x72, 0x63, 0x21, 0x63, 0x72, 0x63][..], 0, 0),
                 (&[0x22, 0x53, 0x44, 0x2a, 0x3b, 0x51, 0x55, 0x66][..], 0, 0),
                 (&[0x22, 0x53, 0x44, 0x3b, 0x3b, 0x51, 0x22, 0x53][..], 0, 0),
+                // longer
+                (
+                    &[
+                        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x12, 0x34, 0x56, 0x78,
+                        0x9a, 0xbc, 0xde, 0xf0,
+                    ][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[
+                        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67,
+                        0x89, 0xab, 0xcd, 0xef,
+                    ][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[
+                        0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67,
+                        0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
+                    ][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[
+                        0x8c, 0x04, 0x9d, 0x15, 0xae, 0x26, 0xbf, 0x37, 0x21, 0x53, 0xca, 0x2a,
+                        0x3b, 0x51, 0xb1, 0xc3,
+                    ][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[
+                        0x22, 0x53, 0x44, 0x3b, 0x3b, 0x51, 0x22, 0x53, 0x8c, 0x04, 0x9d, 0x15,
+                        0xae, 0x26, 0xbf, 0x37, 0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3,
+                    ][..],
+                    0,
+                    0,
+                ),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }
