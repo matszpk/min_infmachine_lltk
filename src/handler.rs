@@ -1613,47 +1613,47 @@ where
             .map_err(|e| LongDataHandlerError::BuilderError(self.name.to_string(), e))
     }
 
-    // pub fn gen_data_code<Builder, Instr>(
-    //     self,
-    //     builder: &mut Builder,
-    //     data: u64,
-    //     bits: u8,
-    //     jump: Option<Label>,
-    // ) -> Result<
-    //     (),
-    //     LongDataHandlerError<
-    //         <Builder as MinInfLabelTrait<Label>>::Error,
-    //         <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
-    //     >,
-    // >
-    // where
-    //     Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
-    //     Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
-    // {
-    //     let (rw0, rw1, rf) = if self.temp_buffer {
-    //         (MINF_TBRW0, MINF_TBRW1, MINF_TBRF)
-    //     } else {
-    //         (MINF_MARW0, MINF_MARW1, MINF_MARF)
-    //     };
-    //     for bit in 0..bits {
-    //         let dv = ((data >> bit) & 1) != 0;
-    //         let xrw = if dv { rw1 } else { rw0 };
-    //         self.b_instr(builder, (xrw, xrw, 1isize.into(), 1isize.into()));
-    //         for _ in 0..self.per_bits - 1 {
-    //             self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()));
-    //         }
-    //         if bit == bits - 1 {
-    //             if let Some(jump) = jump.as_ref() {
-    //                 self.b_instr(builder, (rf, rf, jump.clone().into(), jump.clone().into()));
-    //             } else {
-    //                 self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()));
-    //             }
-    //         } else {
-    //             self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()));
-    //         }
-    //     }
-    //     Ok(())
-    // }
+    pub fn gen_data_code<Builder, Instr>(
+        self,
+        builder: &mut Builder,
+        data: u64,
+        bits: u8,
+        jump: Option<Label>,
+    ) -> Result<
+        (),
+        LongDataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    {
+        let (rw0, rw1, rf) = if self.temp_buffer {
+            (MINF_TBRW0, MINF_TBRW1, MINF_TBRF)
+        } else {
+            (MINF_MARW0, MINF_MARW1, MINF_MARF)
+        };
+        for bit in 0..bits {
+            let dv = ((data >> bit) & 1) != 0;
+            let xrw = if dv { rw1 } else { rw0 };
+            self.b_instr(builder, (xrw, xrw, 1isize.into(), 1isize.into()))?;
+            for _ in 0..self.per_bits - 1 {
+                self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()))?;
+            }
+            if bit == bits - 1 {
+                if let Some(jump) = jump.as_ref() {
+                    self.b_instr(builder, (rf, rf, jump.clone().into(), jump.clone().into()))?;
+                } else {
+                    self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()))?;
+                }
+            } else {
+                self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()))?;
+            }
+        }
+        Ok(())
+    }
 
     pub fn try_install<Builder, Instr>(
         self,
