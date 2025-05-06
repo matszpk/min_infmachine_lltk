@@ -1358,7 +1358,7 @@ where
     //    chunk8_v3v4_rh.add_label("0", "chunk8_v3v4_return")
     //    chunk16_v1v2v3v4.new(Chunk16_V1V2V3V4_start)
 
-    fn chunk_label(&mut self, data: u64, bits: u8) -> Label {
+    fn chunk_label(&self, data: u64, bits: u8) -> Label {
         format!("{}_chunk_{:x}_{}", self.name, data, bits).into()
     }
 
@@ -1614,7 +1614,7 @@ where
     }
 
     pub fn gen_data_code<Builder, Instr>(
-        self,
+        &self,
         builder: &mut Builder,
         data: u64,
         bits: u8,
@@ -1656,7 +1656,7 @@ where
     }
 
     pub fn try_install<Builder, Instr>(
-        self,
+        mut self,
         builder: &mut Builder,
     ) -> Result<
         (),
@@ -1669,13 +1669,35 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
-        for (key, rh) in self.chunks {
+        let mut chunks = HashMap::new();
+        std::mem::swap(&mut chunks, &mut self.chunks);
+        for (key, rh) in chunks {
+            // last_bits in form: 0b1....00xx
+            let ch_label = self.chunk_label(key.0, key.1);
+            if key.1 == 4 {
+                self.b_label(builder, ch_label.to_string())?;
+                self.gen_data_code(builder, key.0, key.1, Some(rh.jump_to_return()))?;
+            } else if (key.1 & !3).count_ones() == 1 && (key.1 & 3) != 0 {
+                // generate code
+                let h_bit_start = key.1 & !3;
+                let label = format!(
+                    "{}_intlastchunk_{}_{}_{}_{}",
+                    self.name,
+                    ch_label,
+                    key.0 >> h_bit_start,
+                    key.1 & 3,
+                    self.count
+                );
+                self.b_label(builder, label)?;
+                self.gen_data_code(
+                    builder,
+                    key.0 >> h_bit_start,
+                    key.1 & 3,
+                    Some(rh.jump_to_return()),
+                )?;
+            }
             rh.try_install(None, builder)
                 .map_err(|x| LongDataHandlerError::RoutineHandlerError(self.name.to_string(), x))?;
-            // last_bits in form: 0b1....00xx
-            if (key.1 & !3).count_ones() == 1 && (key.1 & 3) != 0 {
-                // generate code
-            }
         }
         Ok(())
     }
