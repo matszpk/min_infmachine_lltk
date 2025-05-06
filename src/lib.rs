@@ -327,6 +327,16 @@ impl MinInfInstr {
     }
 }
 
+impl Display for MinInfInstr {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "({}, {}, {}, {})",
+            self.func_fr0, self.func_fr1, self.next_fr0, self.next_fr1
+        )
+    }
+}
+
 impl From<(MinInfFunc, usize)> for MinInfInstr {
     fn from(f: (MinInfFunc, usize)) -> Self {
         Self::new_01(f.0, f.1)

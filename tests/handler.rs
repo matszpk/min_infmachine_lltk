@@ -494,7 +494,7 @@ fn gen_long_data_handler_run_test(
     ldh.install(&mut builder);
     let (code, labels) = builder.try_to_code().unwrap();
     for (i, c) in code.iter().enumerate() {
-        println!("{}: {:?}", i, c);
+        println!("{}: {}", i, c);
     }
     let tbl = to_table(code);
     MinInfMachine::new_with_table(tbl).unwrap()

@@ -1,7 +1,7 @@
 use crate::builder::*;
 use crate::*;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 // IMPORTANT INFO: RoutineHandler and IndirectJumpHandler just zeroing data after reading.
 
@@ -1289,9 +1289,9 @@ pub struct LongDataHandler<Label> {
     count: u64,
     temp_buffer: bool,
     per_bits: usize,
-    chunks: HashMap<(u64, u8), RoutineHandler<Label>>,
+    chunks: BTreeMap<(u64, u8), RoutineHandler<Label>>,
     // for last chunk - list of added datas that have that last chunk
-    last_chunks: HashMap<(u8, u8), Vec<u64>>,
+    last_chunks: BTreeMap<(u8, u8), Vec<u64>>,
 }
 
 impl<Label> LongDataHandler<Label>
@@ -1305,8 +1305,8 @@ where
             count: 0,
             temp_buffer,
             per_bits,
-            chunks: HashMap::new(),
-            last_chunks: HashMap::new(),
+            chunks: BTreeMap::new(),
+            last_chunks: BTreeMap::new(),
         }
     }
     pub fn new_l<L>(name: L, temp_buffer: bool, per_bits: usize) -> Self
@@ -1319,8 +1319,8 @@ where
             count: 0,
             temp_buffer,
             per_bits,
-            chunks: HashMap::new(),
-            last_chunks: HashMap::new(),
+            chunks: BTreeMap::new(),
+            last_chunks: BTreeMap::new(),
         }
     }
 
@@ -1671,7 +1671,7 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
-        let mut chunks = HashMap::new();
+        let mut chunks = BTreeMap::new();
         std::mem::swap(&mut chunks, &mut self.chunks);
         for (key, rh) in chunks {
             // last_bits in form: 0b1....00xx
