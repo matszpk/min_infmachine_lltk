@@ -1293,6 +1293,8 @@ pub enum LongDataHandlerError<LAE, BAE> {
     LabelError(String, LAE),
     #[error("LongDataHandler {0}: BuilderError {1}")]
     BuilderError(String, BAE),
+    #[error("LongDataHandler {0}: RoutineHandlerError: {1}")]
+    RoutineHandlerError(String, RoutineHandlerError<LAE, BAE>),
 }
 
 #[derive(Clone, Debug)]
@@ -1624,7 +1626,10 @@ where
             .map_err(|e| LongDataHandlerError::BuilderError(self.name.to_string(), e))
     }
 
-    pub fn try_install_data<Builder, Instr>() -> Result<
+    pub fn try_install_data<Builder, Instr>(
+        self,
+        builder: &mut Builder,
+    ) -> Result<
         (),
         LongDataHandlerError<
             <Builder as MinInfLabelTrait<Label>>::Error,
@@ -1635,6 +1640,14 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
+        for (key, rh) in self.chunks {
+            rh.try_install_return(None, builder)
+                .map_err(|x| LongDataHandlerError::RoutineHandlerError(self.name.to_string(), x))?;
+            // last_bits in form: 0b1....00xx
+            if (key.1 & !3).count_ones() == 1 && (key.1 & 3) != 0 {
+                // generate code
+            }
+        }
         Ok(())
     }
 }
