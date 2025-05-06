@@ -1287,11 +1287,12 @@ pub enum LongDataSetError {
     LastBitsOutOfRange,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-enum LongDataPlace<Label, ParentPlace> {
-    DataSet(Label, usize),
-    Parent(ParentPlace),
-    ParentChunkXBits(u64, u8),
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum LongDataHandlerError<LAE, BAE> {
+    #[error("LongDataHandler {0}: LabelError {1}")]
+    LabelError(String, LAE),
+    #[error("LongDataHandler {0}: BuilderError {1}")]
+    BuilderError(String, BAE),
 }
 
 #[derive(Clone, Debug)]
@@ -1579,5 +1580,61 @@ where
         Label: From<L>,
     {
         self.try_add_data(data, jump).unwrap()
+    }
+
+    #[inline]
+    fn b_label<Builder, Instr, L>(
+        &self,
+        builder: &mut Builder,
+        label: L,
+    ) -> Result<
+        (),
+        LongDataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        L: Clone + Debug,
+        Label: From<L>,
+    {
+        builder
+            .try_add_label(label)
+            .map_err(|e| LongDataHandlerError::LabelError(self.name.to_string(), e))
+    }
+
+    #[inline]
+    fn b_instr<Builder, Instr>(
+        &self,
+        builder: &mut Builder,
+        instr: Instr,
+    ) -> Result<
+        (),
+        LongDataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    {
+        builder
+            .try_add_instr(instr)
+            .map_err(|e| LongDataHandlerError::BuilderError(self.name.to_string(), e))
+    }
+
+    pub fn try_install_data<Builder, Instr>() -> Result<
+        (),
+        LongDataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    {
+        Ok(())
     }
 }
