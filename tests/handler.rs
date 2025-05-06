@@ -643,6 +643,8 @@ fn test_long_data_handler_run() {
                 (&[0x22, 0x22][..], 0, 0),
                 (&[0x38][..], 0, 0),
                 (&[0x55][..], 0, 0),
+                (&[][..], 0, 0),
+                (&[][..], 0xd, 4),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }

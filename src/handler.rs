@@ -1482,7 +1482,7 @@ where
             let v = u64::from_le_bytes(data[0..8].try_into().unwrap());
             let l = self.chunk_label(v, 64);
             RoutineHandler::jump_to_first_call(l, 0)
-        } else if len != 0 && last_bits != 7 {
+        } else if len != 0 || last_bits != 0 {
             if len != 0 || last_bits >= 4 {
                 let mut d = [0; 8];
                 d[0..len8_rest].copy_from_slice(&data[..]);
