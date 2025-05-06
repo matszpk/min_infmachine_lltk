@@ -493,12 +493,12 @@ fn gen_long_data_handler_run_test(
     builder.i(MINF_STOP);
     ldh.install(&mut builder);
     let (code, labels) = builder.try_to_code().unwrap();
-    for (i, c) in code.iter().enumerate() {
-        println!("{}: {}", i, c);
-    }
-    for (l, p) in labels.iter() {
-        println!("{}: {}", l, p);
-    }
+    // for (i, c) in code.iter().enumerate() {
+    //     println!("{}: {}", i, c);
+    // }
+    // for (l, p) in labels.iter() {
+    //     println!("{}: {}", l, p);
+    // }
     let tbl = to_table(code);
     MinInfMachine::new_with_table(tbl).unwrap()
 }
@@ -507,11 +507,35 @@ fn run_long_data_handler_run_test(temp_buffer: bool, per_bits: usize, data: (&[u
     let mut machine = gen_long_data_handler_run_test(temp_buffer, per_bits, data);
     machine.execute();
     let data_len = 8 * data.0.len() + data.2 as usize;
-    let (res_data_pos, res_data) = if temp_buffer {
-        (machine.temp_buffer_pos, &machine.temp_buffer)
+    let (res_data_pos, res_data, stack_pos, stack) = if temp_buffer {
+        (
+            machine.temp_buffer_pos,
+            &machine.temp_buffer,
+            machine.mem_address_pos,
+            &machine.mem_address,
+        )
     } else {
-        (machine.mem_address_pos, &machine.mem_address)
+        (
+            machine.mem_address_pos,
+            &machine.mem_address,
+            machine.temp_buffer_pos,
+            &machine.temp_buffer,
+        )
     };
+    assert_eq!(
+        stack_pos, 0,
+        "{} {} ({:?}, {}, {})",
+        temp_buffer, per_bits, data.0, data.1, data.2
+    );
+    assert!(
+        stack.into_iter().all(|x| *x == 0),
+        "{} {} ({:?}, {}, {})",
+        temp_buffer,
+        per_bits,
+        data.0,
+        data.1,
+        data.2
+    );
     assert_eq!(
         res_data_pos,
         u64::try_from(per_bits * data_len).unwrap(),
@@ -565,6 +589,7 @@ fn test_long_data_handler_run() {
                 (&[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3][..], 0, 0),
                 (&[0x21, 0x63, 0x72, 0x63, 0x21, 0x63, 0x72, 0x63][..], 0, 0),
                 (&[0x22, 0x53, 0x44, 0x2a, 0x3b, 0x51, 0x55, 0x66][..], 0, 0),
+                (&[0x22, 0x53, 0x44, 0x3b, 0x3b, 0x51, 0x22, 0x53][..], 0, 0),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }
