@@ -1701,4 +1701,14 @@ where
         }
         Ok(())
     }
+
+    pub fn install<Builder, Instr>(self, builder: &mut Builder)
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+    {
+        self.try_install(builder).unwrap();
+    }
 }

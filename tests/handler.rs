@@ -479,3 +479,21 @@ fn test_indirect_jump_handler_run() {
         }
     }
 }
+
+fn gen_long_data_handler_run_test(
+    jump_bits: usize,
+    temp_buffer: bool,
+    per_bits: usize,
+    data: (&[u8], u8, u8),
+) -> MinInfMachine<usize> {
+    let mut builder = MISimpleBuilder::new();
+    let mut ldh = LongDataHandler::new("test1", temp_buffer, per_bits);
+    let start = ldh.add_data(data, "next_step");
+    builder.i((MINF_MR, start));
+    builder.l("next_step");
+    builder.i(MINF_STOP);
+    ldh.install(&mut builder);
+    let (code, labels) = builder.try_to_code().unwrap();
+    let tbl = to_table(code);
+    MinInfMachine::new_with_table(tbl).unwrap()
+}
