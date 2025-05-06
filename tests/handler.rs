@@ -522,6 +522,7 @@ fn run_long_data_handler_run_test(temp_buffer: bool, per_bits: usize, data: (&[u
             &machine.temp_buffer,
         )
     };
+    // check stack
     assert_eq!(
         stack_pos, 0,
         "{} {} ({:?}, {}, {})",
@@ -536,6 +537,7 @@ fn run_long_data_handler_run_test(temp_buffer: bool, per_bits: usize, data: (&[u
         data.1,
         data.2
     );
+    // check data
     assert_eq!(
         res_data_pos,
         u64::try_from(per_bits * data_len).unwrap(),
