@@ -504,6 +504,7 @@ fn gen_long_data_handler_run_test(
 }
 
 fn run_long_data_handler_run_test(temp_buffer: bool, per_bits: usize, data: (&[u8], u8, u8)) {
+    println!("Test: {} {} {:x?}", temp_buffer, per_bits, data);
     let mut machine = gen_long_data_handler_run_test(temp_buffer, per_bits, data);
     machine.execute();
     let data_len = 8 * data.0.len() + data.2 as usize;
@@ -645,6 +646,8 @@ fn test_long_data_handler_run() {
                 (&[0x55][..], 0, 0),
                 (&[][..], 0, 0),
                 (&[][..], 0xd, 4),
+                // short (less than 8 bytes but no power of 2)
+                (&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab][..], 0, 0),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }

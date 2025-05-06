@@ -1412,13 +1412,13 @@ where
             let l_bits = 1 << bits_last_pos;
             let h_bits = bits - l_bits;
             let data_l = data & ((1 << l_bits) - 1);
-            let data_h = data >> (l_bits);
+            let data_h = data >> l_bits;
             let next_label = if h_bits >= 4 {
                 if let Some(rh) = self.chunks.get(&(data_h, bits)) {
                     // if this same then must add 1 extra label
                     rh.jump_to_next_call(0)
                 } else {
-                    let l = self.chunk_label(data_h, bits >> 1);
+                    let l = self.chunk_label(data_h, h_bits);
                     RoutineHandler::jump_to_first_call(l, 0)
                 }
             } else {
@@ -1431,18 +1431,24 @@ where
             let chunk_start = self.create_chunk(data_l, l_bits, next_label, true);
             if h_bits >= 4 {
                 let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
-                self.create_chunk(data_h, bits >> 1, ret_label, true);
+                self.create_chunk(data_h, h_bits, ret_label, true);
             }
-            self.chunks.insert(
-                (data, bits),
-                RoutineHandler::new_rl(
-                    ch_label,
-                    chunk_start,
-                    !self.temp_buffer, // stack in other place than destination
-                    true,
-                ),
-            );
-            jump
+            if !self.chunks.contains_key(&(data, bits)) {
+                self.chunks.insert(
+                    (data, bits),
+                    RoutineHandler::new_rl(
+                        ch_label,
+                        chunk_start,
+                        !self.temp_buffer, // stack in other place than destination
+                        true,
+                    ),
+                );
+            }
+            let rh = self.chunks.get_mut(&(data, bits)).unwrap();
+            let l = format!("{}", rh.label_count());
+            let call_l = rh.jump_to_next_call(0);
+            rh.try_add_label_l(&l, jump).unwrap();
+            call_l
         } else if inside {
             format!(
                 "{}_intlastchunk_{}_{}_{}_{}",
@@ -1674,6 +1680,7 @@ where
         let mut chunks = BTreeMap::new();
         std::mem::swap(&mut chunks, &mut self.chunks);
         for (key, rh) in chunks {
+            println!("Install chunk: {:x?}", key);
             // last_bits in form: 0b1....00xx
             let ch_label = self.chunk_label(key.0, key.1);
             if key.1 == 4 {
