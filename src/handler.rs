@@ -856,6 +856,7 @@ pub struct DataHandler<Label> {
     name: Label,
     // number of bits used to store return id
     data_bits: usize,
+    per_bits: usize,
     jump: Label,
     values: Vec<bool>,
     // temp_buffer - if true then temp_buffer else mem_address.
@@ -866,24 +867,40 @@ impl<Label> DataHandler<Label>
 where
     Label: Clone + std::fmt::Display + From<String>,
 {
-    pub fn new(name: &str, data_bits: usize, jump: Label, temp_buffer: bool) -> Self {
+    pub fn new(
+        name: &str,
+        data_bits: usize,
+        per_bits: usize,
+        jump: Label,
+        temp_buffer: bool,
+    ) -> Self {
         assert!(data_bits < usize::BITS as usize);
+        assert!(1 <= per_bits);
         Self {
             name: name.to_string().into(),
             jump,
+            per_bits,
             data_bits,
             values: vec![false; 1 << data_bits],
             temp_buffer,
         }
     }
-    pub fn new_l<L>(name: L, data_bits: usize, jump: Label, temp_buffer: bool) -> Self
+    pub fn new_l<L>(
+        name: L,
+        data_bits: usize,
+        per_bits: usize,
+        jump: Label,
+        temp_buffer: bool,
+    ) -> Self
     where
         Label: From<L>,
     {
         assert!(data_bits < usize::BITS as usize);
+        assert!(1 <= per_bits);
         Self {
             name: name.into(),
             jump,
+            per_bits,
             data_bits,
             values: vec![false; 1 << data_bits],
             temp_buffer,
@@ -1002,7 +1019,12 @@ where
                     let bit = (id_shifted & 1) != 0;
                     let rw = if bit { xxrw1 } else { xxrw0 };
                     self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
+                    // move to next bit
+                    for _ in 1..self.per_bits {
+                        self.b_instr(builder, (xxmv, xxmv, 1isize.into(), 1isize.into()))?;
+                    }
                     if level == 0 {
+                        // last move
                         // if last stage then jump to routine.
                         self.b_instr(
                             builder,
@@ -1014,6 +1036,7 @@ where
                             ),
                         )?;
                     } else {
+                        // last move
                         // if not last bit then jump to state in next stage.
                         let label: Label =
                             format!("{}_putdata_{1}_{2:01$b}", self.name, level, id_shifted >> 1)
@@ -1264,8 +1287,7 @@ where
     }
 }
 
-// LongDataHandler
-// TODO: use direct jump in return to avoid external jumps between routines.
+// LongDataHandler - for long data
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum LongDataSetError {
