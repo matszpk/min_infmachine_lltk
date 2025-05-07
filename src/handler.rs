@@ -1291,7 +1291,7 @@ pub struct LongDataHandler<Label> {
     per_bits: usize,
     chunks: BTreeMap<(u64, u8), RoutineHandler<Label>>,
     // for last chunk - list of added datas that have that last chunk
-    last_chunks: BTreeMap<(u8, u8), Vec<u64>>,
+    last_chunks: BTreeMap<(u8, u8), Vec<(u64, Label)>>,
 }
 
 impl<Label> LongDataHandler<Label>
@@ -1468,10 +1468,17 @@ where
             format!("{}_intlastchunk_{}_{}_{}", self.name, ch_label, data, bits).into()
         } else {
             let data8 = u8::try_from(data).unwrap();
+            let jump = match jump {
+                ChunkJump::Label(label) => label,
+                _ => {
+                    panic!("Unexpected!");
+                }
+            };
             if let Some(list) = self.last_chunks.get_mut(&(data8, bits)) {
-                list.push(self.count);
+                list.push((self.count, jump));
             } else {
-                self.last_chunks.insert((data8, bits), vec![self.count]);
+                self.last_chunks
+                    .insert((data8, bits), vec![(self.count, jump)]);
             }
             format!("{}_lastchunk_{}_{}_{}", self.name, data, bits, self.count).into()
         }
@@ -1716,6 +1723,15 @@ where
             }
             rh.try_install(None, builder)
                 .map_err(|x| LongDataHandlerError::RoutineHandlerError(self.name.to_string(), x))?;
+        }
+        let mut last_chunks = BTreeMap::new();
+        std::mem::swap(&mut last_chunks, &mut self.last_chunks);
+        for (key, list) in last_chunks {
+            for (c, jump) in list {
+                let label = format!("{}_lastchunk_{}_{}_{}", self.name, key.0, key.1, c);
+                self.b_label(builder, label)?;
+                self.gen_data_code(builder, key.0 as u64, key.1, Some(jump))?;
+            }
         }
         Ok(())
     }
