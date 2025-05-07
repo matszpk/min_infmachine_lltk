@@ -836,6 +836,67 @@ fn test_long_data_handler_run() {
                     0,
                     0,
                 ),
+                // 64-bit and short (non power of 2 with nibble)
+                (
+                    &[
+                        0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x01, 0x23, 0x45, 0x67,
+                        0x89, 0xab,
+                    ][..],
+                    0xb,
+                    4,
+                ),
+                (
+                    &[
+                        0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x01, 0x23, 0x45, 0x67,
+                        0x89, 0xab, 0xcd,
+                    ][..],
+                    0xe,
+                    4,
+                ),
+                (
+                    &[
+                        0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x01, 0x23, 0x45, 0x67,
+                        0x89, 0xab, 0xcd,
+                    ][..],
+                    0x6,
+                    4,
+                ),
+                (
+                    &[
+                        0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x6d, 0x41, 0x45, 0x67,
+                    ][..],
+                    0x6,
+                    4,
+                ),
+                (
+                    &[
+                        0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0xe0, 0x23, 0x45,
+                    ][..],
+                    5,
+                    4,
+                ),
+                (
+                    &[
+                        0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0xe0, 0x23, 0x45,
+                    ][..],
+                    6,
+                    4,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0xca, 0x2a][..],
+                    0x7,
+                    4,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0xbb, 0xda][..],
+                    0x7,
+                    4,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0xbb][..],
+                    0xb,
+                    4,
+                ),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }
