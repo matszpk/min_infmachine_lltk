@@ -1113,6 +1113,13 @@ fn test_long_data_handler_run() {
                     6,
                     3,
                 ),
+                // text
+                ("Alice and cat. Where is my cat?".as_bytes(), 0, 0),
+                (
+                    "Ben and dog. Where is my dog? Can you find my dog?".as_bytes(),
+                    0,
+                    0,
+                ),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }
