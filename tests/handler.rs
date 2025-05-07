@@ -6,9 +6,9 @@ fn create_table(f: impl Fn(MISimpleBuilder) -> MISimpleBuilder) -> Vec<usize> {
     let builder = MISimpleBuilder::new();
     let builder = f(builder);
     let code = builder.try_to_code().unwrap().0;
-    for (i, c) in code.iter().enumerate() {
-        println!("{}: {}", i, c);
-    }
+    // for (i, c) in code.iter().enumerate() {
+    //     println!("{}: {}", i, c);
+    // }
     to_table(code)
 }
 
