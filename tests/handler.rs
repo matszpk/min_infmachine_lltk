@@ -670,6 +670,14 @@ fn test_long_data_handler_run() {
                 (&[0xe2, 0xe4, 0x1e][..], 0xe, 4),
                 (&[0x2a, 0xb4][..], 0xe, 4),
                 (&[0x0e, 0x23][..], 0xe, 4),
+                // short (less than 8 bytes but no power of 2 - with mod 4 != 0)
+                (&[0x01, 0x23, 0x45, 0x67][..], 5, 3),
+                (&[0x01, 0x23, 0x45, 0x67][..], 6, 3),
+                (&[0x01, 0x23, 0x45, 0x67][..], 3, 3),
+                (&[0x01, 0x23, 0x45, 0x67][..], 1, 2),
+                (&[0x01, 0x23, 0x45, 0x67][..], 2, 2),
+                (&[0x01, 0x23, 0x45, 0x67][..], 1, 1),
+                (&[0x01, 0x23, 0x45, 0x67][..], 0, 1),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }

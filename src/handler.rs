@@ -1425,8 +1425,8 @@ where
                 } else {
                     ChunkJump::Label(
                         format!(
-                            "{}_intlastchunk_{}_{}_{}_{}",
-                            self.name, ch_label, data_h, h_bits, self.count
+                            "{}_intlastchunk_{}_{}_{}",
+                            self.name, ch_label, data_h, h_bits
                         )
                         .into(),
                     )
@@ -1465,11 +1465,7 @@ where
             rh.try_add_label_l(&l, tlabel).unwrap();
             call_l
         } else if inside {
-            format!(
-                "{}_intlastchunk_{}_{}_{}_{}",
-                self.name, ch_label, data, bits, self.count
-            )
-            .into()
+            format!("{}_intlastchunk_{}_{}_{}", self.name, ch_label, data, bits).into()
         } else {
             let data8 = u8::try_from(data).unwrap();
             if let Some(list) = self.last_chunks.get_mut(&(data8, bits)) {
@@ -1704,12 +1700,11 @@ where
                 // generate code
                 let h_bit_start = key.1 & !3;
                 let label = format!(
-                    "{}_intlastchunk_{}_{}_{}_{}",
+                    "{}_intlastchunk_{}_{}_{}",
                     self.name,
                     ch_label,
                     key.0 >> h_bit_start,
                     key.1 & 3,
-                    self.count
                 );
                 self.b_label(builder, label)?;
                 self.gen_data_code(
