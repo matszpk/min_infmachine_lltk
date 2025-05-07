@@ -725,6 +725,44 @@ fn test_long_data_handler_run() {
                 (&[][..], 1, 2),
                 (&[][..], 1, 1),
                 (&[][..], 0, 1),
+                // 64-bit and short
+                (
+                    &[
+                        0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x6d, 0x41, 0x45, 0x67,
+                    ][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x6d, 0x41][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x3b, 0x41][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0x31][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3, 0xca][..],
+                    0,
+                    0,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3][..],
+                    0x5,
+                    4,
+                ),
+                (
+                    &[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3][..],
+                    0x7,
+                    4,
+                ),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
             }

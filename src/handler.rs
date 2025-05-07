@@ -1548,31 +1548,37 @@ where
             };
             //
             let next_label = if let Some((nextv, nextbits)) = nextch {
-                if nextbits >= 4 {
+                if nextbits == 64 {
                     if let Some(rh) = self.chunks.get(&(nextv, nextbits)) {
                         // if this same then must add 1 extra label
-                        rh.jump_to_next_call(usize::from(nextv == v && nextbits == 64))
+                        ChunkJump::Label(
+                            rh.jump_to_next_call(usize::from(nextv == v && nextbits == 64)),
+                        )
                     } else {
                         let l = self.chunk_label(nextv, nextbits);
-                        RoutineHandler::jump_to_first_call(
+                        ChunkJump::Label(RoutineHandler::jump_to_first_call(
                             l,
                             usize::from(nextv == v && nextbits == 64),
-                        )
+                        ))
                     }
+                } else if nextbits >= 4 {
+                    ChunkJump::Chunk(nextv, nextbits)
                 } else if nextbits != 0 {
                     // special little chunk
-                    format!(
-                        "{}_lastchunk_{}_{}_{}",
-                        self.name, nextv, nextbits, self.count
+                    ChunkJump::Label(
+                        format!(
+                            "{}_lastchunk_{}_{}_{}",
+                            self.name, nextv, nextbits, self.count
+                        )
+                        .into(),
                     )
-                    .into()
                 } else {
-                    jump.clone()
+                    ChunkJump::Label(jump.clone())
                 }
             } else {
-                jump.clone()
+                ChunkJump::Label(jump.clone())
             };
-            self.create_chunk(v, 64, ChunkJump::Label(next_label), false);
+            self.create_chunk(v, 64, next_label, false);
         }
         // last chunk
         if len8_rest != 0 || last_bits != 0 {
