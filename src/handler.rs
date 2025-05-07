@@ -1401,10 +1401,12 @@ where
                         // if new chunk then create smaller parts
                         let data_l = data & ((1 << (bits >> 1)) - 1);
                         let data_h = data >> (bits >> 1);
+                        // get jump to next chunk
                         let next_label = if let Some(rh) = self.chunks.get(&(data_h, bits >> 1)) {
                             // if this same then must add 1 extra label
                             rh.jump_to_next_call(usize::from(data_l == data_h))
                         } else {
+                            // if this same then must add 1 extra label
                             let l = self.chunk_label(data_h, bits >> 1);
                             RoutineHandler::jump_to_first_call(l, usize::from(data_l == data_h))
                         };
@@ -1582,12 +1584,14 @@ where
             //
             let next_label = if let Some((nextv, nextbits)) = nextch {
                 if nextbits == 64 {
+                    // get jump to next chunk
                     if let Some(rh) = self.chunks.get(&(nextv, nextbits)) {
                         // if this same then must add 1 extra label
                         ChunkJump::Label(
                             rh.jump_to_next_call(usize::from(nextv == v && nextbits == 64)),
                         )
                     } else {
+                        // if this same then must add 1 extra label
                         let l = self.chunk_label(nextv, nextbits);
                         ChunkJump::Label(RoutineHandler::jump_to_first_call(
                             l,
