@@ -1396,6 +1396,7 @@ where
         if bits >= 4 {
             if bits.count_ones() == 1 {
                 if bits > 4 {
+                    // chunk with length of power of 2.
                     if !self.chunks.contains_key(&(data, bits)) {
                         // if new chunk then create smaller parts
                         let data_l = data & ((1 << (bits >> 1)) - 1);
@@ -1458,6 +1459,7 @@ where
                     let ret_label = RoutineHandler::jump_to_return_before(ch_label.clone());
                     self.create_chunk(data_h, h_bits, ChunkJump::Label(ret_label), true);
                 }
+                // add current chunk
                 if !self.chunks.contains_key(&(data, bits)) {
                     self.chunks.insert(
                         (data, bits),
@@ -1487,8 +1489,12 @@ where
             rh.try_add_label_l(&l, tlabel).unwrap();
             call_l
         } else if inside {
+            // chunk with length < 4 bits
+            // if internal last chunk inside other chunk
             format!("{}_intlastchunk_{}_{}_{}", self.name, ch_label, data, bits).into()
         } else {
+            // chunk with length < 4 bits
+            // last_chunk for data
             let data8 = u8::try_from(data).unwrap();
             let jump = match jump {
                 ChunkJump::Label(label) => label,
@@ -1496,6 +1502,7 @@ where
                     panic!("Unexpected!");
                 }
             };
+            // insert < 4-bit chunk to last_chunks
             if let Some(list) = self.last_chunks.get_mut(&(data8, bits)) {
                 list.push((self.count, jump));
             } else {
@@ -1527,9 +1534,11 @@ where
         let start = if len8 != 0 {
             let v = u64::from_le_bytes(data[0..8].try_into().unwrap());
             let l = self.chunk_label(v, 64);
+            // get jump to that chunk routine
             RoutineHandler::jump_to_first_call(l, 0)
         } else if len != 0 || last_bits != 0 {
             if len != 0 || last_bits >= 4 {
+                // if last chunk with length >= 4 bits.
                 let mut d = [0; 8];
                 d[0..len8_rest].copy_from_slice(&data[..]);
                 let (v, bits) = (
@@ -1538,8 +1547,10 @@ where
                     u8::try_from(len8_rest).unwrap() * 8 + last_bits,
                 );
                 let l = self.chunk_label(v, bits);
+                // get jump to that chunk routine
                 RoutineHandler::jump_to_first_call(l, 0)
             } else {
+                // if last_chunk - last chunk is chunk with length < 4 bits.
                 format!(
                     "{}_lastchunk_{}_{}_{}",
                     self.name, last, last_bits, self.count
@@ -1549,7 +1560,7 @@ where
         } else {
             jump.clone()
         };
-        // create chunks
+        // create chunks - regular chunks with 64 bit length.
         for i in 0..len8 {
             let v = u64::from_le_bytes(data[i << 3..(i + 1) << 3].try_into().unwrap());
             let nextch = if i + 1 < len8 {
@@ -1698,6 +1709,7 @@ where
             }
             if bit == bits - 1 {
                 if let Some(jump) = jump.as_ref() {
+                    // if jump specified then make instruction with that jump
                     self.b_instr(builder, (rf, rf, jump.clone().into(), jump.clone().into()))?;
                 } else {
                     self.b_instr(builder, (rf, rf, 1isize.into(), 1isize.into()))?;
@@ -1732,7 +1744,7 @@ where
                 self.b_label(builder, ch_label.to_string())?;
                 self.gen_data_code(builder, key.0, key.1, Some(rh.jump_to_return()))?;
             } else if (key.1 & !3).count_ones() == 1 && (key.1 & 3) != 0 {
-                // generate code
+                // generate code for last chunks in other chunks
                 let h_bit_start = key.1 & !3;
                 let label = format!(
                     "{}_intlastchunk_{}_{}_{}",
@@ -1756,6 +1768,7 @@ where
         std::mem::swap(&mut last_chunks, &mut self.last_chunks);
         for (key, list) in last_chunks {
             for (c, jump) in list {
+                // generate code for last chunks
                 let label = format!("{}_lastchunk_{}_{}_{}", self.name, key.0, key.1, c);
                 self.b_label(builder, label)?;
                 self.gen_data_code(builder, key.0 as u64, key.1, Some(jump))?;
