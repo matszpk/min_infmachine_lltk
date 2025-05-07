@@ -492,13 +492,14 @@ fn gen_long_data_handler_run_test(
     builder.l("next_step");
     builder.i(MINF_STOP);
     ldh.install(&mut builder);
-    let (code, labels) = builder.try_to_code().unwrap();
-    for (i, c) in code.iter().enumerate() {
-        println!("{}: {}", i, c);
-    }
-    for (l, p) in labels.iter() {
-        println!("{}: {}", l, p);
-    }
+    let (code, _) = builder.try_to_code().unwrap();
+    // let (code, labels) = builder.try_to_code().unwrap();
+    // for (i, c) in code.iter().enumerate() {
+    //     println!("{}: {}", i, c);
+    // }
+    // for (l, p) in labels.iter() {
+    //     println!("{}: {}", l, p);
+    // }
     let tbl = to_table(code);
     MinInfMachine::new_with_table(tbl).unwrap()
 }
@@ -1122,6 +1123,162 @@ fn test_long_data_handler_run() {
                 ),
             ] {
                 run_long_data_handler_run_test(temp_buffer, per_bits, data);
+            }
+        }
+    }
+}
+
+const BIT_GAP: usize = 10;
+
+fn gen_multi_long_data_handler_run_test(
+    temp_buffer: bool,
+    per_bits: usize,
+    datas: &[(&[u8], u8, u8)],
+) -> MinInfMachine<usize> {
+    let mut builder = MISimpleBuilder::new();
+    let mut ldh = LongDataHandler::new("test1", temp_buffer, per_bits);
+    for (i, data) in datas.into_iter().enumerate() {
+        let label = format!("next_step_{}", i);
+        let start = ldh.add_data(*data, label.clone());
+        builder.i((MINF_MR, start));
+        builder.l(label);
+        for _ in 0..BIT_GAP {
+            if temp_buffer {
+                builder.i(MINF_TBRF);
+            } else {
+                builder.i(MINF_MARF);
+            }
+        }
+    }
+    builder.i(MINF_STOP);
+    ldh.install(&mut builder);
+    let (code, _) = builder.try_to_code().unwrap();
+    // let (code, labels) = builder.try_to_code().unwrap();
+    // for (i, c) in code.iter().enumerate() {
+    //     println!("{}: {}", i, c);
+    // }
+    // for (l, p) in labels.iter() {
+    //     println!("{}: {}", l, p);
+    // }
+    let tbl = to_table(code);
+    MinInfMachine::new_with_table(tbl).unwrap()
+}
+
+fn run_multi_long_data_handler_run_test(
+    temp_buffer: bool,
+    per_bits: usize,
+    datas: Vec<(&[u8], u8, u8)>,
+) {
+    println!("Test: {} {} {:x?}", temp_buffer, per_bits, &datas);
+    let mut machine = gen_multi_long_data_handler_run_test(temp_buffer, per_bits, &datas);
+    machine.execute();
+    let (res_data_pos, res_data, stack_pos, stack) = if temp_buffer {
+        (
+            machine.temp_buffer_pos,
+            &machine.temp_buffer,
+            machine.mem_address_pos,
+            &machine.mem_address,
+        )
+    } else {
+        (
+            machine.mem_address_pos,
+            &machine.mem_address,
+            machine.temp_buffer_pos,
+            &machine.temp_buffer,
+        )
+    };
+    // check stack
+    assert_eq!(stack_pos, 0, "{} {} {:?}", temp_buffer, per_bits, datas);
+    assert!(
+        stack.into_iter().all(|x| *x == 0),
+        "{} {} {:?}",
+        temp_buffer,
+        per_bits,
+        datas
+    );
+    let mut start = 0;
+    for (it, data) in datas.clone().into_iter().enumerate() {
+        let data_len = 8 * data.0.len() + data.2 as usize;
+        // check data
+        for i in 0..data_len {
+            let expv = if i < (data_len & !7) {
+                ((data.0[i >> 3] >> (i & 7)) & 1) != 0
+            } else {
+                ((data.1 >> (i & 7)) & 1) != 0
+            };
+            let bit = start + i * per_bits;
+            assert_eq!(
+                expv,
+                ((res_data.get(bit >> 5).unwrap_or(&0) >> (bit & 31)) & 1) != 0,
+                "{} {} {:?}: {}",
+                temp_buffer,
+                per_bits,
+                datas,
+                it
+            );
+            for j in 1..per_bits {
+                let bit = start + i * per_bits + j;
+                assert_eq!(
+                    false,
+                    ((res_data.get(bit >> 5).unwrap_or(&0) >> (bit & 31)) & 1) != 0,
+                    "{} {} {:?}: {}",
+                    temp_buffer,
+                    per_bits,
+                    datas,
+                    it
+                );
+            }
+        }
+        for i in 0..BIT_GAP {
+            let bit = start + data_len * per_bits + i;
+            assert_eq!(
+                false,
+                ((res_data.get(bit >> 5).unwrap_or(&0) >> (bit & 31)) & 1) != 0,
+                "{} {} {:?}: {}",
+                temp_buffer,
+                per_bits,
+                datas,
+                it
+            );
+        }
+        start += data_len * per_bits + BIT_GAP;
+    }
+    assert_eq!(
+        res_data_pos,
+        u64::try_from(start).unwrap(),
+        "{} {} {:?}",
+        temp_buffer,
+        per_bits,
+        datas
+    );
+}
+
+#[test]
+fn test_multi_long_data_handler_run() {
+    for temp_buffer in [false, true] {
+        for per_bits in 1..=5 {
+            for datas in [
+                vec![(&[0xda][..], 0, 0), (&[0xdc][..], 0, 0)],
+                vec![(&[][..], 14, 4), (&[][..], 10, 4)],
+                vec![(&[][..], 6, 3), (&[][..], 5, 3)],
+                vec![(&[][..], 6, 3), (&[][..], 3, 3), (&[][..], 6, 3)],
+                vec![
+                    (&[0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef][..], 0, 0),
+                    (&[0x8c, 0x04, 0x9d, 0x15, 0xae, 0x26, 0xbf, 0x37][..], 0, 0),
+                    (&[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3][..], 0, 0),
+                ],
+                vec![
+                    (&[0x61, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef][..], 0, 0),
+                    (&[0x61, 0x23, 0x67, 0x45, 0x89, 0xbb, 0xcd, 0xff][..], 0, 0),
+                    (&[0xda, 0xca, 0xff, 0xeb, 0xda, 0xdb, 0x89, 0xc3][..], 0, 0),
+                ],
+                vec![
+                    (&[0x61, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef][..], 6, 3),
+                    (&[0x61, 0x23, 0x67, 0x45, 0x89, 0xbb, 0xcd, 0xff][..], 6, 3),
+                    (&[0xda, 0xca, 0xff, 0xeb, 0xda, 0xdb, 0x89, 0xc3][..], 6, 3),
+                ],
+            ] {
+                run_multi_long_data_handler_run_test(temp_buffer, per_bits, datas);
             }
         }
     }
