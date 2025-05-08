@@ -1611,11 +1611,9 @@ impl<Builder> MinInfWithStateVar<Builder> {
         self.builder
     }
 
-    pub fn switch(self, state_num: usize) -> Self {
+    pub fn switch(&mut self, state_num: usize) {
         if self.state_num != state_num {
-            Self::new(self.free(), state_num)
-        } else {
-            self
+            self.state_num = state_num;
         }
     }
 }
