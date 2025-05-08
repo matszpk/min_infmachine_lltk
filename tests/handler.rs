@@ -320,14 +320,30 @@ fn test_return_handler_run() {
                                 "{} {} {} {} {}",
                                 temp_buffer, forward, return_bits, number, start
                             );
-                            assert!((machine.temp_buffer.iter().all(|x| *x == 0)));
+                            assert!(
+                                (machine.temp_buffer.iter().all(|x| *x == 0)),
+                                "{} {} {} {} {}",
+                                temp_buffer,
+                                forward,
+                                return_bits,
+                                number,
+                                start
+                            );
                         } else {
                             assert_eq!(
                                 10, machine.mem_address_pos,
                                 "{} {} {} {} {}",
                                 temp_buffer, forward, return_bits, number, start
                             );
-                            assert!((machine.mem_address.iter().all(|x| *x == 0)));
+                            assert!(
+                                (machine.mem_address.iter().all(|x| *x == 0)),
+                                "{} {} {} {} {}",
+                                temp_buffer,
+                                forward,
+                                return_bits,
+                                number,
+                                start
+                            );
                         }
                         eprintln!(
                             "SS {} {} {} {} {}: {} {}",
@@ -453,6 +469,7 @@ fn gen_indirect_jump_handler_run_test(
     jump_bits: usize,
     number: usize,
     temp_buffer: bool,
+    reuse: bool,
     start: usize,
 ) -> (MinInfMachine<usize>, usize) {
     let mut builder = MISimpleBuilder::new();
@@ -464,6 +481,7 @@ fn gen_indirect_jump_handler_run_test(
         "myind0",
         (0..number).map(|x| format!("target{}", x)),
         temp_buffer,
+        reuse,
     );
     // put indirect index
     for i in 0..jump_bits {
@@ -489,8 +507,9 @@ fn gen_indirect_jump_handler_run_test(
     jump_handler.install(Some(jump_bits), &mut builder);
     builder.i(MINF_STOP);
     let (code, labels) = builder.try_to_code().unwrap();
-    // eprintln!("Code: {:?}", code);
-    // eprintln!("CodeLen: {:?}", code.len());
+    // for (i, c) in code.iter().enumerate() {
+    //     println!("{}: {}", i, c);
+    // }
     let tbl = to_table(code);
     // eprintln!("Labels: {:?}", labels);
     // eprintln!("TBl: {:?}", tbl);
@@ -508,8 +527,13 @@ fn test_indirect_jump_handler_run() {
             for number in 1..=1 << jump_bits {
                 for start in 0..number {
                     eprintln!("SSX {} {} {} {}", temp_buffer, jump_bits, number, start);
-                    let (mut machine, stop_step) =
-                        gen_indirect_jump_handler_run_test(jump_bits, number, temp_buffer, start);
+                    let (mut machine, stop_step) = gen_indirect_jump_handler_run_test(
+                        jump_bits,
+                        number,
+                        temp_buffer,
+                        false,
+                        start,
+                    );
                     machine.execute();
                     let state = machine
                         .state()
@@ -522,14 +546,102 @@ fn test_indirect_jump_handler_run() {
                             "{} {} {} {}",
                             temp_buffer, jump_bits, number, start
                         );
-                        assert!((machine.temp_buffer.iter().all(|x| *x == 0)));
+                        assert!(
+                            (machine.temp_buffer.iter().all(|x| *x == 0)),
+                            "{} {} {} {}",
+                            temp_buffer,
+                            jump_bits,
+                            number,
+                            start
+                        );
                     } else {
                         assert_eq!(
                             10, machine.mem_address_pos,
                             "{} {} {} {}",
                             temp_buffer, jump_bits, number, start
                         );
-                        assert!((machine.mem_address.iter().all(|x| *x == 0)));
+                        assert!(
+                            (machine.mem_address.iter().all(|x| *x == 0)),
+                            "{} {} {} {}",
+                            temp_buffer,
+                            jump_bits,
+                            number,
+                            start
+                        );
+                    }
+                    eprintln!(
+                        "SS {} {} {} {}: {} {}",
+                        temp_buffer, jump_bits, number, start, state, stop_step
+                    );
+                    assert_eq!(
+                        state, stop_step,
+                        "{} {} {} {}",
+                        temp_buffer, jump_bits, number, start
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn test_indirect_jump_handler_run_reuse() {
+    for temp_buffer in [false, true] {
+        for jump_bits in 0..6 {
+            for number in 1..=1 << jump_bits {
+                for start in 0..number {
+                    eprintln!("SSX {} {} {} {}", temp_buffer, jump_bits, number, start);
+                    let (mut machine, stop_step) = gen_indirect_jump_handler_run_test(
+                        jump_bits,
+                        number,
+                        temp_buffer,
+                        true,
+                        start,
+                    );
+                    machine.execute();
+                    let state = machine
+                        .state()
+                        .into_iter()
+                        .enumerate()
+                        .fold(0, |a, (b, v)| a | (usize::from(*v) << b));
+                    if temp_buffer {
+                        assert_eq!(
+                            u64::try_from(10 + jump_bits).unwrap(),
+                            machine.temp_buffer_pos,
+                            "{} {} {} {}",
+                            temp_buffer,
+                            jump_bits,
+                            number,
+                            start
+                        );
+                        assert!(
+                            *machine.temp_buffer.get(0).unwrap_or(&0)
+                                == u32::try_from(start << 10).unwrap(),
+                            "{} {} {} {}",
+                            temp_buffer,
+                            jump_bits,
+                            number,
+                            start
+                        );
+                    } else {
+                        assert_eq!(
+                            u64::try_from(10 + jump_bits).unwrap(),
+                            machine.mem_address_pos,
+                            "{} {} {} {}",
+                            temp_buffer,
+                            jump_bits,
+                            number,
+                            start
+                        );
+                        assert!(
+                            *machine.mem_address.get(0).unwrap_or(&0)
+                                == u32::try_from(start << 10).unwrap(),
+                            "{} {} {} {}",
+                            temp_buffer,
+                            jump_bits,
+                            number,
+                            start
+                        );
                     }
                     eprintln!(
                         "SS {} {} {} {}: {} {}",

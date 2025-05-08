@@ -1087,6 +1087,8 @@ pub struct IndirectJumpHandler<Label> {
     labels: Vec<Label>,
     // temp_buffer - if true then temp_buffer else mem_address.
     temp_buffer: bool,
+    // reuse - if true after fetching back index then move after that index without clearing it.
+    reuse: bool,
 }
 
 impl<Label> IndirectJumpHandler<Label>
@@ -1094,14 +1096,25 @@ where
     Label: Clone + std::fmt::Display + From<String>,
     MinInfRel<Label>: From<Label>,
 {
-    pub fn new<I: IntoIterator<Item = Label>>(name: &str, labels: I, temp_buffer: bool) -> Self {
+    pub fn new<I: IntoIterator<Item = Label>>(
+        name: &str,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Self {
         Self {
             name: name.to_string().into(),
             labels: labels.into_iter().collect(),
             temp_buffer,
+            reuse,
         }
     }
-    pub fn new_l<L, I: IntoIterator<Item = Label>>(name: L, labels: I, temp_buffer: bool) -> Self
+    pub fn new_l<L, I: IntoIterator<Item = Label>>(
+        name: L,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Self
     where
         Label: From<L>,
     {
@@ -1109,6 +1122,7 @@ where
             name: name.into(),
             labels: labels.into_iter().collect(),
             temp_buffer,
+            reuse,
         }
     }
 
@@ -1122,6 +1136,10 @@ where
 
     pub fn temp_buffer(&self) -> bool {
         self.temp_buffer
+    }
+
+    pub fn reuse(&self) -> bool {
+        self.reuse
     }
 
     pub fn ind_jump(&self) -> Label {
@@ -1218,10 +1236,18 @@ where
             )?;
             return Ok(());
         }
-        let (xxrw0, xxb) = if self.temp_buffer {
-            (MINF_TBRW0, MINF_TBB)
+        let (xxr, xxb, xxrf) = if self.temp_buffer {
+            (
+                if self.reuse { MINF_TBR } else { MINF_TBRW0 },
+                MINF_TBB,
+                MINF_TBRF,
+            )
         } else {
-            (MINF_MARW0, MINF_MAB)
+            (
+                if self.reuse { MINF_MAR } else { MINF_MARW0 },
+                MINF_MAB,
+                MINF_MARF,
+            )
         };
         let label_num = self.labels.len();
         self.b_instr(builder, (xxb, xxb, 1isize.into(), 1isize.into()))?;
@@ -1232,7 +1258,7 @@ where
                 let root_name =
                     format!("{}_indjump_id_{1}_{2:01$b}", self.name, level, id_shifted).into();
                 self.b_label(builder, root_name)?;
-                self.b_instr(builder, (xxrw0, xxrw0, 1isize.into(), 1isize.into()))?;
+                self.b_instr(builder, (xxr, xxr, 1isize.into(), 1isize.into()))?;
                 let label_num_shifted_2 = (label_num + ((1 << b) - 1)) >> b;
                 if b != 0 {
                     let child0_name: Label = format!(
@@ -1260,15 +1286,68 @@ where
                     } else {
                         self.labels[id].clone()
                     };
-                    self.b_instr(
-                        builder,
-                        (
-                            MINF_MR,
-                            MINF_MR,
-                            self.labels[id].clone().into(),
-                            next_label.into(),
-                        ),
-                    )?;
+                    if self.reuse {
+                        let same_label = id + 1 >= label_num;
+                        if same_label || jump_bits == 1 {
+                            for _ in 0..jump_bits - 1 {
+                                self.b_instr(builder, (xxrf, xxrf, 1isize.into(), 1isize.into()))?;
+                            }
+                            self.b_instr(
+                                builder,
+                                (
+                                    xxrf,
+                                    xxrf,
+                                    self.labels[id].clone().into(),
+                                    next_label.into(),
+                                ),
+                            )?;
+                        } else {
+                            let label0: Label =
+                                format!("{}_indjump_fork_{1}", self.name, id).into();
+                            let label1: Label =
+                                format!("{}_indjump_fork_{1}", self.name, id + 1).into();
+                            self.b_instr(
+                                builder,
+                                (xxrf, xxrf, label0.clone().into(), label1.clone().into()),
+                            )?;
+                            self.b_label(builder, label0.to_string())?;
+                            for _ in 0..jump_bits - 2 {
+                                self.b_instr(builder, (xxrf, xxrf, 1isize.into(), 1isize.into()))?;
+                            }
+                            self.b_instr(
+                                builder,
+                                (
+                                    xxrf,
+                                    xxrf,
+                                    self.labels[id].clone().into(),
+                                    self.labels[id].clone().into(),
+                                ),
+                            )?;
+                            self.b_label(builder, label1.to_string())?;
+                            for _ in 0..jump_bits - 2 {
+                                self.b_instr(builder, (xxrf, xxrf, 1isize.into(), 1isize.into()))?;
+                            }
+                            self.b_instr(
+                                builder,
+                                (
+                                    xxrf,
+                                    xxrf,
+                                    self.labels[id + 1].clone().into(),
+                                    self.labels[id + 1].clone().into(),
+                                ),
+                            )?;
+                        }
+                    } else {
+                        self.b_instr(
+                            builder,
+                            (
+                                MINF_MR,
+                                MINF_MR,
+                                self.labels[id].clone().into(),
+                                next_label.into(),
+                            ),
+                        )?;
+                    }
                 }
             }
         }
