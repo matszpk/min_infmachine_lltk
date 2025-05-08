@@ -4,6 +4,36 @@ use std::hash::Hash;
 
 use super::*;
 
+//
+
+pub trait LabelJoin<Rhs: ?Sized = Self> {
+    fn label_join(&mut self, rhs: &Rhs);
+}
+
+impl LabelJoin<str> for String {
+    fn label_join(&mut self, rhs: &str) {
+        self.push_str(rhs);
+    }
+}
+
+impl<Rhs: ToString> LabelJoin<Rhs> for String {
+    fn label_join(&mut self, rhs: &Rhs) {
+        self.push_str(&rhs.to_string());
+    }
+}
+
+impl<T: Clone> LabelJoin<Vec<T>> for Vec<T> {
+    fn label_join(&mut self, rhs: &Vec<T>) {
+        self.extend_from_slice(rhs.as_slice());
+    }
+}
+
+impl<T: Clone> LabelJoin<[T]> for Vec<T> {
+    fn label_join(&mut self, rhs: &[T]) {
+        self.extend_from_slice(rhs);
+    }
+}
+
 // Builder
 
 pub type LabelPos<Label> = (Label, bool);
@@ -1674,6 +1704,62 @@ where
 {
     fn get_code(&self) -> &Vec<Instr> {
         &self.builder.get_code()
+    }
+}
+
+// Local label handler
+
+pub struct LocalLabels<'a, Builder, Label> {
+    name: Label,
+    sep: Label,
+    pub b: &'a mut Builder,
+}
+
+impl<'a, Builder, Label> LocalLabels<'a, Builder, Label> {
+    pub fn new<L, L2>(b: &'a mut Builder, name: L, sep: L2) -> Self
+    where
+        Label: From<L> + From<L2>,
+    {
+        Self {
+            name: name.into(),
+            sep: sep.into(),
+            b,
+        }
+    }
+}
+
+impl<'a, Builder, Label> LocalLabels<'a, Builder, Label>
+where
+    Label: Clone + LabelJoin<Label>,
+    Label: From<Label>,
+{
+    pub fn t<L>(&self, label: L) -> Label
+    where
+        Label: From<L>,
+    {
+        let mut l = self.name.clone();
+        l.label_join(&self.sep);
+        l.label_join(&label.into());
+        l
+    }
+}
+
+impl<'a, Builder, Label> MinInfLabelTrait<Label> for LocalLabels<'a, Builder, Label>
+where
+    Builder: MinInfLabelTrait<Label>,
+    Label: Clone + Debug + PartialEq + Eq + Ord + LabelJoin<Label>,
+    Label: From<Label>,
+{
+    type Error = <Builder as MinInfLabelTrait<Label>>::Error;
+
+    fn try_add_label<L: Clone + Debug>(&mut self, label: L) -> Result<(), Self::Error>
+    where
+        Label: From<L>,
+    {
+        self.b.try_add_label(self.t(label))
+    }
+    fn get_label_map(&self) -> &BTreeMap<Label, usize> {
+        self.b.get_label_map()
     }
 }
 

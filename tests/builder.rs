@@ -1095,6 +1095,83 @@ fn test_min_inf_builder_with_var_state_snx() {
 }
 
 #[test]
+fn test_min_inf_builder_with_var_state_snx_2() {
+    let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
+    let mut builder = MinInfWithStateVar::new(builder, 3);
+    builder.add_label("start");
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
+    builder.add_instr(MinInfBInstrSV::new([
+        (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
+        (MINF_TBRW1, MINF_TBRW0, ("code1", 1, 2), ("code2", 1, 4)),
+        (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 2, 4)),
+    ]));
+    builder.switch(2);
+    builder.add_label("code1");
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBInstrSV::from((MINF_STOP, 0isize)));
+    builder.switch(4);
+    builder.add_label("code2");
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
+    let builder = builder.free();
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 3, 6),
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 4, 7),
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 5, 8),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 0, 6),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 1, 7),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 2, 8),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 9),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 10),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 11),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 12),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 13),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 14),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 15, 21),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 16, 22),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 15, 23),
+                MinInfInstr::new_next01(MINF_TBB, MINF_MRW1, 17),
+                MinInfInstr::new_next01(MINF_TBB, MINF_MRW1, 18),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 19),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 20),
+                MinInfInstr::new_01(MINF_STOP, 19),
+                MinInfInstr::new_01(MINF_STOP, 20),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 25),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 26),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 27),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 28),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 29),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 30),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 31),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 32),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 33),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 34),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 35),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 36),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+            ],
+            vec![
+                ("code1".to_string(), 15),
+                ("code2".to_string(), 21),
+                ("start".to_string(), 0),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+}
+
+#[test]
 fn test_min_inf_builder_with_var_state_snx_mods() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
@@ -1392,6 +1469,149 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     let builder = builder.free();
     assert_eq!(
         Err("Assertion error: Next FuncRet=1 state num mismatch".to_string()),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+}
+
+#[test]
+fn test_min_inf_builder_local_labels() {
+    let mut builder = MinInfBuilder::<String, MinInfBuildInstr<_>>::new();
+    let mut l = LocalLabels::new(&mut builder, "myfunc", "::");
+    l.add_label("start".to_string());
+    l.b.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    l.b.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
+    l.b.add_instr(MinInfBuildInstr::new(
+        MINF_TBRW1,
+        MINF_TBRW0,
+        l.t("code1"),
+        l.t("code2"),
+    ));
+    l.add_label("code1");
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    l.b.add_instr(MinInfBuildInstr::newp_01(MINF_STOP));
+    l.add_label("code2");
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    l.b.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 1, 2),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 0, 2),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 3),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 4),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 5, 8),
+                MinInfInstr::new_next01(MINF_TBB, MINF_MRW1, 6),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 7),
+                MinInfInstr::new_01(MINF_STOP, 8),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 9),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 10),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 11),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+            ],
+            vec![
+                ("myfunc::code1".to_string(), 5),
+                ("myfunc::code2".to_string(), 8),
+                ("myfunc::start".to_string(), 0),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+}
+
+#[test]
+fn test_min_inf_builder_with_var_state_snx_2_local_labels() {
+    let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
+    let mut builder = MinInfWithStateVar::new(builder, 3);
+    let mut l = LocalLabels::new(&mut builder, "myfuncx", "::");
+    l.add_label("start");
+    l.b.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    l.b.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
+    l.b.add_instr(MinInfBInstrSV::new([
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (l.t("code1"), 0, 2),
+            (l.t("code2"), 0, 4),
+        ),
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (l.t("code1"), 1, 2),
+            (l.t("code2"), 1, 4),
+        ),
+        (
+            MINF_TBRW1,
+            MINF_TBRW0,
+            (l.t("code1"), 0, 2),
+            (l.t("code2"), 2, 4),
+        ),
+    ]));
+    l.b.switch(2);
+    l.add_label("code1");
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    l.b.add_instr(MinInfBInstrSV::from((MINF_STOP, 0isize)));
+    l.b.switch(4);
+    l.add_label("code2");
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    l.b.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    l.b.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
+    let builder = builder.free();
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 3, 6),
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 4, 7),
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 5, 8),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 0, 6),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 1, 7),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 2, 8),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 9),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 10),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 11),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 12),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 13),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 14),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 15, 21),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 16, 22),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 15, 23),
+                MinInfInstr::new_next01(MINF_TBB, MINF_MRW1, 17),
+                MinInfInstr::new_next01(MINF_TBB, MINF_MRW1, 18),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 19),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 20),
+                MinInfInstr::new_01(MINF_STOP, 19),
+                MinInfInstr::new_01(MINF_STOP, 20),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 25),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 26),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 27),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 28),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 29),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 30),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 31),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 32),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 33),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 34),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 35),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 36),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+            ],
+            vec![
+                ("myfuncx::code1".to_string(), 15),
+                ("myfuncx::code2".to_string(), 21),
+                ("myfuncx::start".to_string(), 0),
+            ]
+        )),
         builder.try_to_code().map_err(|x| x.to_string())
     );
 }
