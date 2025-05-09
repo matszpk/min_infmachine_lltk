@@ -1203,6 +1203,32 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    pub fn new_many_nc2<IntoRel1: Clone, IntoRel2: Clone>(
+        func0: MinInfFunc,
+        func1: MinInfFunc,
+        next0: IntoRel1,
+        next1: IntoRel2,
+        next_count0: usize,
+        next_count1: usize,
+    ) -> Self
+    where
+        MinInfRel<Label>: From<IntoRel1>,
+        MinInfRel<Label>: From<IntoRel2>,
+    {
+        Self {
+            instrs: (0..std::cmp::max(next_count0, next_count1))
+                .map(|x| {
+                    MinInfBInstrSingleSV::new(
+                        func0,
+                        func1,
+                        MinInfRelSV::new(next0.clone().into(), x % next_count0, next_count0),
+                        MinInfRelSV::new(next1.clone().into(), x % next_count1, next_count1),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        }
+    }
+
     pub fn new_01_many<IntoRel: Clone>(func: MinInfFunc, next: IntoRel) -> Self
     where
         MinInfRel<Label>: From<IntoRel>,
@@ -1232,6 +1258,29 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                         func,
                         MinInfRelSV::new(next.clone().into(), x % next_count, next_count),
                         MinInfRelSV::new(next.clone().into(), x % next_count, next_count),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        }
+    }
+
+    pub fn new_01_many_nc2<IntoRel: Clone>(
+        func: MinInfFunc,
+        next: IntoRel,
+        next_count0: usize,
+        next_count1: usize,
+    ) -> Self
+    where
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        Self {
+            instrs: (0..std::cmp::max(next_count0, next_count1))
+                .map(|x| {
+                    MinInfBInstrSingleSV::new(
+                        func,
+                        func,
+                        MinInfRelSV::new(next.clone().into(), x % next_count0, next_count0),
+                        MinInfRelSV::new(next.clone().into(), x % next_count1, next_count1),
                     )
                 })
                 .collect::<Vec<_>>(),
@@ -1277,6 +1326,29 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                 .collect::<Vec<_>>(),
         }
     }
+    pub fn new_next01_many_nc2<IntoRel: Clone>(
+        func0: MinInfFunc,
+        func1: MinInfFunc,
+        next: IntoRel,
+        next_count0: usize,
+        next_count1: usize,
+    ) -> Self
+    where
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        Self {
+            instrs: (0..std::cmp::max(next_count0, next_count1))
+                .map(|x| {
+                    MinInfBInstrSingleSV::new(
+                        func0,
+                        func1,
+                        MinInfRelSV::new(next.clone().into(), x % next_count0, next_count0),
+                        MinInfRelSV::new(next.clone().into(), x % next_count1, next_count1),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        }
+    }
 
     pub fn new_func01_many<IntoRel1, IntoRel2>(
         func: MinInfFunc,
@@ -1314,6 +1386,30 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                         func,
                         MinInfRelSV::new(next0.clone().into(), x % next_count, next_count),
                         MinInfRelSV::new(next1.clone().into(), x % next_count, next_count),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        }
+    }
+    pub fn new_func01_many_nc2<IntoRel1: Clone, IntoRel2: Clone>(
+        func: MinInfFunc,
+        next0: IntoRel1,
+        next1: IntoRel2,
+        next_count0: usize,
+        next_count1: usize,
+    ) -> Self
+    where
+        MinInfRel<Label>: From<IntoRel1>,
+        MinInfRel<Label>: From<IntoRel2>,
+    {
+        Self {
+            instrs: (0..std::cmp::max(next_count0, next_count1))
+                .map(|x| {
+                    MinInfBInstrSingleSV::new(
+                        func,
+                        func,
+                        MinInfRelSV::new(next0.clone().into(), x % next_count0, next_count0),
+                        MinInfRelSV::new(next1.clone().into(), x % next_count1, next_count1),
                     )
                 })
                 .collect::<Vec<_>>(),
@@ -1457,6 +1553,25 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                 .collect::<Vec<_>>(),
         }
     }
+    pub fn newp_many_nc2(
+        func0: MinInfFunc,
+        func1: MinInfFunc,
+        next_count0: usize,
+        next_count1: usize,
+    ) -> Self {
+        Self {
+            instrs: (0..std::cmp::max(next_count0, next_count1))
+                .map(|x| {
+                    MinInfBInstrSingleSV::new(
+                        func0,
+                        func1,
+                        MinInfRelSV::new(MinInfRel::next(), x % next_count0, next_count0),
+                        MinInfRelSV::new(MinInfRel::next(), x % next_count1, next_count1),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        }
+    }
 
     pub fn newp_01_many(func: MinInfFunc) -> Self {
         Self {
@@ -1477,6 +1592,20 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                         func,
                         MinInfRelSV::new(MinInfRel::next(), x % next_count, next_count),
                         MinInfRelSV::new(MinInfRel::next(), x % next_count, next_count),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        }
+    }
+    pub fn newp_01_many_nc2(func: MinInfFunc, next_count0: usize, next_count1: usize) -> Self {
+        Self {
+            instrs: (0..std::cmp::max(next_count0, next_count1))
+                .map(|x| {
+                    MinInfBInstrSingleSV::new(
+                        func,
+                        func,
+                        MinInfRelSV::new(MinInfRel::next(), x % next_count0, next_count0),
+                        MinInfRelSV::new(MinInfRel::next(), x % next_count1, next_count1),
                     )
                 })
                 .collect::<Vec<_>>(),
