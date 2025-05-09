@@ -101,6 +101,40 @@ pub enum MinInfFuncConvertError {
     OutOfRange(u8),
 }
 
+#[inline]
+pub fn minf_db(temp_buffer: bool) -> MinInfFunc {
+    if temp_buffer { MINF_TBB } else { MINF_MAB }
+}
+
+#[inline]
+pub fn minf_drf(temp_buffer: bool) -> MinInfFunc {
+    if temp_buffer { MINF_TBRF } else { MINF_MARF }
+}
+
+#[inline]
+pub fn minf_dr(temp_buffer: bool) -> MinInfFunc {
+    if temp_buffer { MINF_TBR } else { MINF_MAR }
+}
+
+#[inline]
+pub fn minf_drw0(temp_buffer: bool) -> MinInfFunc {
+    if temp_buffer { MINF_TBRW0 } else { MINF_MARW0 }
+}
+
+#[inline]
+pub fn minf_drw1(temp_buffer: bool) -> MinInfFunc {
+    if temp_buffer { MINF_TBRW1 } else { MINF_MARW1 }
+}
+
+#[inline]
+pub fn minf_drw(temp_buffer: bool, bit: bool) -> MinInfFunc {
+    if temp_buffer {
+        if bit { MINF_TBRW1 } else { MINF_TBRW0 }
+    } else {
+        if bit { MINF_MARW1 } else { MINF_MARW0 }
+    }
+}
+
 impl MinInfFunc {
     #[inline]
     pub fn is_stop(self) -> bool {
