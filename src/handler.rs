@@ -1148,6 +1148,23 @@ where
             reuse,
         }
     }
+    pub fn new_ll<L, L2, I: IntoIterator<Item = L2>>(
+        name: L,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Self
+    where
+        Label: From<L>,
+        Label: From<L2>,
+    {
+        Self {
+            name: name.into(),
+            labels: labels.into_iter().map(|l| l.into()).collect(),
+            temp_buffer,
+            reuse,
+        }
+    }
 
     pub fn name(&self) -> &Label {
         &self.name
