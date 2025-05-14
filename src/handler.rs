@@ -1016,6 +1016,8 @@ where
         MinInfRel<Label>: From<Label>,
     {
         if self.data_bits == 0 {
+            let label = format!("{}_putdata_0_0", self.name);
+            self.b_label(builder, label)?;
             self.b_instr(
                 builder,
                 (
