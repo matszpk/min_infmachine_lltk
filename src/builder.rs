@@ -1517,7 +1517,7 @@ impl<Label: Clone + Debug> MinInfBInstrSV<Label> {
         state_num: usize,
     ) -> Result<Vec<MinInfBInstrSingleSVInt<Label>>, MinInfIntoInstrError> {
         let instr_len = self.instrs.len();
-        assert!(instr_len <= state_num);
+        assert!(instr_len <= state_num, "{:?}: {}: {}", self, instr_len, state_num);
         (0..state_num)
             .map(|i| {
                 self.instrs[i % instr_len]
