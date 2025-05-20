@@ -1050,13 +1050,13 @@ pub enum MinInfIntoInstrError {
     NextStateNumOutOfRange,
     #[error("Overflow while fixing relative offset")]
     OverflowWhileFixing,
-    #[error("Next value out of range")]
-    NextValueOutOfRange,
-    #[error("InstrLen and state number mismatch")]
-    InstrLenAndStateNumMismatch,
+    #[error("Next value out of range: {0} {1} {2} {3}")]
+    NextValueOutOfRange(usize, String, usize, isize),
+    #[error("InstrLen and state number mismatch: {0} {1} {2}")]
+    InstrLenAndStateNumMismatch(String, usize, usize),
 }
 
-impl<Label: Debug> MinInfBInstrSingleSV<Label> {
+impl<Label: Clone + Debug> MinInfBInstrSingleSV<Label> {
     pub fn try_into_int_instr(
         self,
         val: usize,
@@ -1067,24 +1067,44 @@ impl<Label: Debug> MinInfBInstrSingleSV<Label> {
             .map_err(|_| MinInfIntoInstrError::NextStateNumOutOfRange)?;
         let next1_state_num = isize::try_from(self.next_fr1.next_state_num.unwrap_or(state_num))
             .map_err(|_| MinInfIntoInstrError::NextStateNumOutOfRange)?;
-        let mut next0 = self.next_fr0;
-        let mut next1 = self.next_fr1;
+        let mut next0 = self.next_fr0.clone();
+        let mut next1 = self.next_fr1.clone();
         if let Some(value0) = next0.value {
             if value0 >= usize::try_from(next0_state_num).unwrap() {
-                return Err(MinInfIntoInstrError::NextValueOutOfRange);
+                return Err(MinInfIntoInstrError::NextValueOutOfRange(
+                    0,
+                    format!("{:?}", self),
+                    value0,
+                    next0_state_num,
+                ));
             }
         } else {
             if val >= usize::try_from(next0_state_num).unwrap() {
-                return Err(MinInfIntoInstrError::NextValueOutOfRange);
+                return Err(MinInfIntoInstrError::NextValueOutOfRange(
+                    1,
+                    format!("{:?}", self),
+                    val,
+                    next0_state_num,
+                ));
             }
         }
         if let Some(value1) = next1.value {
             if value1 >= usize::try_from(next1_state_num).unwrap() {
-                return Err(MinInfIntoInstrError::NextValueOutOfRange);
+                return Err(MinInfIntoInstrError::NextValueOutOfRange(
+                    2,
+                    format!("{:?}", self),
+                    value1,
+                    next1_state_num,
+                ));
             }
         } else {
             if val >= usize::try_from(next1_state_num).unwrap() {
-                return Err(MinInfIntoInstrError::NextValueOutOfRange);
+                return Err(MinInfIntoInstrError::NextValueOutOfRange(
+                    3,
+                    format!("{:?}", self),
+                    val,
+                    next1_state_num,
+                ));
             }
         }
         next0.rel.offset = next0
@@ -1541,7 +1561,11 @@ impl<Label: Clone + Debug> MinInfBInstrSV<Label> {
     ) -> Result<Vec<MinInfBInstrSingleSVInt<Label>>, MinInfIntoInstrError> {
         let instr_len = self.instrs.len();
         if instr_len > state_num {
-            return Err(MinInfIntoInstrError::InstrLenAndStateNumMismatch);
+            return Err(MinInfIntoInstrError::InstrLenAndStateNumMismatch(
+                format!("{:?}", self),
+                instr_len,
+                state_num,
+            ));
         }
         (0..state_num)
             .map(|i| {

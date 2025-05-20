@@ -1332,7 +1332,15 @@ fn test_min_inf_builder_with_var_state_errors() {
     let mut builder = MinInfWithStateVar::new(builder, 3);
     builder.add_label("start");
     assert_eq!(
-        Err("IntoInstr: Next value out of range".to_string()),
+        Err(concat!(
+            "IntoInstr: Next value out of range: 2 MinInfBInstrSingleSV ",
+            "{ func_fr0: TempBufferReadWrite1, func_fr1: TempBufferReadWrite0, ",
+            "next_fr0: MinInfRelSV { rel: MinInfRel { label: Some(\"code3\"), ",
+            "offset: 0 }, value: Some(1), next_state_num: Some(3) }, ",
+            "next_fr1: MinInfRelSV { rel: MinInfRel { label: Some(\"code2\"), ",
+            "offset: 0 }, value: Some(4), next_state_num: Some(4) } } 4 4"
+        )
+        .to_string()),
         builder
             .try_add_instr(MinInfBInstrSV::new([
                 (MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
@@ -1343,7 +1351,15 @@ fn test_min_inf_builder_with_var_state_errors() {
             .map_err(|e| e.to_string())
     );
     assert_eq!(
-        Err("IntoInstr: Next value out of range".to_string()),
+        Err(concat!(
+            "IntoInstr: Next value out of range: 0 MinInfBInstrSingleSV ",
+            "{ func_fr0: TempBufferReadWrite1, func_fr1: TempBufferReadWrite0, ",
+            "next_fr0: MinInfRelSV { rel: MinInfRel { label: None, offset: 1 }, ",
+            "value: Some(3), next_state_num: None }, next_fr1: MinInfRelSV ",
+            "{ rel: MinInfRel { label: Some(\"code2\"), offset: 0 }, ",
+            "value: Some(0), next_state_num: Some(4) } } 3 3"
+        )
+        .to_string()),
         builder
             .try_add_instr(MinInfBInstrSV::new([
                 MinInfBInstrSingleSV::new(
@@ -1362,7 +1378,15 @@ fn test_min_inf_builder_with_var_state_errors() {
             .map_err(|e| e.to_string())
     );
     assert_eq!(
-        Err("IntoInstr: Next value out of range".to_string()),
+        Err(concat!(
+            "IntoInstr: Next value out of range: 1 MinInfBInstrSingleSV ",
+            "{ func_fr0: TempBufferReadWrite1, func_fr1: TempBufferReadWrite0, ",
+            "next_fr0: MinInfRelSV { rel: MinInfRel { label: Some(\"code4\"), ",
+            "offset: 0 }, value: None, next_state_num: Some(2) }, ",
+            "next_fr1: MinInfRelSV { rel: MinInfRel { label: Some(\"code4\"), ",
+            "offset: 0 }, value: None, next_state_num: Some(3) } } 2 2"
+        )
+        .to_string()),
         builder
             .try_add_instr(MinInfBInstrSV::new([
                 MinInfBInstrSingleSV::new(MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
@@ -1373,7 +1397,15 @@ fn test_min_inf_builder_with_var_state_errors() {
             .map_err(|e| e.to_string())
     );
     assert_eq!(
-        Err("IntoInstr: Next value out of range".to_string()),
+        Err(concat!(
+            "IntoInstr: Next value out of range: 3 MinInfBInstrSingleSV ",
+            "{ func_fr0: TempBufferReadWrite1, func_fr1: TempBufferReadWrite0, ",
+            "next_fr0: MinInfRelSV { rel: MinInfRel { label: Some(\"code4\"), ",
+            "offset: 0 }, value: None, next_state_num: Some(3) }, ",
+            "next_fr1: MinInfRelSV { rel: MinInfRel { label: Some(\"code4\"), ",
+            "offset: 0 }, value: None, next_state_num: Some(2) } } 2 2"
+        )
+        .to_string()),
         builder
             .try_add_instr(MinInfBInstrSV::new([
                 MinInfBInstrSingleSV::new(MINF_TBRW1, MINF_TBRW0, ("code1", 0, 2), ("code2", 0, 4)),
