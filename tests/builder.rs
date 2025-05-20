@@ -69,7 +69,13 @@ fn test_min_inf_builder() {
     builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
     builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
     assert_eq!(
-        Err("Nexts out of range".to_string()),
+        Err(concat!(
+            "Nexts out of range: 3: MinInfInstr ",
+            "{ func_fr0: MemAddressReadForward, ",
+            "func_fr1: TempBufferReadWrite1, ",
+            "next_fr0: 4, next_fr1: 4 }"
+        )
+        .to_string()),
         builder.try_to_code().map_err(|x| x.to_string())
     );
 }
@@ -1408,7 +1414,21 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
-        Err("Assertion error: Bad state value".to_string()),
+        Err(concat!(
+            "Assertion error: Bad state value: MinInfBInstrSingleSVInt ",
+            "{ func_fr0: MemAddressReadWrite1, func_fr1: TempBufferBackward, ",
+            "next_fr0: MinInfRelSV { rel: MinInfRel { label: None, offset: -4 }, ",
+            "value: None, next_state_num: None }, next_fr1: MinInfRelSV ",
+            "{ rel: MinInfRel { label: None, offset: 2 }, value: None, ",
+            "next_state_num: None }, value: 0, state_num: 2 } ",
+            "MinInfBInstrSingleSVInt { func_fr0: TempBufferReadWrite1, ",
+            "func_fr1: TempBufferReadWrite0, next_fr0: MinInfRelSV ",
+            "{ rel: MinInfRel { label: Some(\"code1\"), offset: 0 }, ",
+            "value: Some(1), next_state_num: Some(2) }, next_fr1: MinInfRelSV ",
+            "{ rel: MinInfRel { label: Some(\"code2\"), offset: 0 }, ",
+            "value: Some(1), next_state_num: Some(4) }, value: 1, state_num: 3 }"
+        )
+        .to_string()),
         builder.try_to_code().map_err(|x| x.to_string())
     );
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
@@ -1438,7 +1458,22 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
-        Err("Assertion error: Next FuncRet=0 state num mismatch".to_string()),
+        Err(concat!(
+            "Assertion error: Next FuncRet=0 state num mismatch: ",
+            "MinInfBInstrSingleSVInt { func_fr0: MemAddressReadWrite1, ",
+            "func_fr1: TempBufferBackward, next_fr0: MinInfRelSV ",
+            "{ rel: MinInfRel { label: None, offset: -8 }, value: None, ",
+            "next_state_num: None }, next_fr1: MinInfRelSV ",
+            "{ rel: MinInfRel { label: None, offset: 2 }, value: None, ",
+            "next_state_num: None }, value: 0, state_num: 2 } ",
+            "MinInfBInstrSingleSVInt { func_fr0: MemAddressReadForward, ",
+            "func_fr1: TempBufferReadWrite1, next_fr0: MinInfRelSV ",
+            "{ rel: MinInfRel { label: None, offset: 3 }, value: None, ",
+            "next_state_num: None }, next_fr1: MinInfRelSV { rel: MinInfRel ",
+            "{ label: None, offset: 3 }, value: None, next_state_num: None }, ",
+            "value: 0, state_num: 3 }"
+        )
+        .to_string()),
         builder.try_to_code().map_err(|x| x.to_string())
     );
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
@@ -1468,7 +1503,21 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
     builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
     let builder = builder.free();
     assert_eq!(
-        Err("Assertion error: Next FuncRet=1 state num mismatch".to_string()),
+        Err(concat!(
+            "Assertion error: Next FuncRet=1 state num mismatch ",
+            "MinInfBInstrSingleSVInt { func_fr0: MemAddressReadWrite1, ",
+            "func_fr1: TempBufferBackward, next_fr0: MinInfRelSV ",
+            "{ rel: MinInfRel { label: None, offset: 2 }, value: None, ",
+            "next_state_num: None }, next_fr1: MinInfRelSV { rel: MinInfRel ",
+            "{ label: None, offset: -8 }, value: None, next_state_num: None }, ",
+            "value: 0, state_num: 2 } MinInfBInstrSingleSVInt ",
+            "{ func_fr0: MemAddressReadForward, func_fr1: TempBufferReadWrite1, ",
+            "next_fr0: MinInfRelSV { rel: MinInfRel { label: None, offset: 3 }, ",
+            "value: None, next_state_num: None }, next_fr1: MinInfRelSV ",
+            "{ rel: MinInfRel { label: None, offset: 3 }, value: None, ",
+            "next_state_num: None }, value: 0, state_num: 3 }"
+        )
+        .to_string()),
         builder.try_to_code().map_err(|x| x.to_string())
     );
 }

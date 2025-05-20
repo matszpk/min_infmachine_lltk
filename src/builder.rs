@@ -516,14 +516,14 @@ pub enum MinInfBuildToCodeError<RError, CAError> {
     Resolve(#[from] RError),
     #[error("Assertion error: {0}")]
     Assertion(CAError),
-    #[error("Nexts out of range")]
-    NextOutOfRange,
+    #[error("Nexts out of range: {0}: {1}")]
+    NextOutOfRange(usize, String),
 }
 
 impl<Label, Instr> MinInfBuilder<Label, Instr>
 where
     Label: Clone + Debug + PartialEq + Eq + Hash + PartialOrd + Ord + ToString,
-    Instr: TryIntoInstr<Label> + CheckInstrAssertions,
+    Instr: Debug + TryIntoInstr<Label> + CheckInstrAssertions,
 {
     pub fn try_to_code(
         self,
@@ -568,11 +568,14 @@ where
                 }
             }
         }
-        if out_code
+        if let Some(p) = out_code
             .iter()
-            .any(|x| !(x.next_fr0 < code_len && x.next_fr1 < code_len))
+            .position(|x| !(x.next_fr0 < code_len && x.next_fr1 < code_len))
         {
-            Err(MinInfBuildToCodeError::NextOutOfRange)
+            Err(MinInfBuildToCodeError::NextOutOfRange(
+                p,
+                format!("{:?}", out_code[p]),
+            ))
         } else {
             Ok((out_code, out_map))
         }
@@ -890,42 +893,60 @@ impl<Label: Clone + Debug> MinInfBuildInstrTrait<Label> for MinInfBInstrSingleSV
     }
 }
 
-#[derive(Clone, Copy, Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfBInstrSingleSVIntCheckError {
-    #[error("Bad state value")]
-    BadStateValue,
-    #[error("Next FuncRet=0 state num mismatch")]
-    NextFr0StateNumMismatch,
-    #[error("Next FuncRet=1 state num mismatch")]
-    NextFr1StateNumMismatch,
+    #[error("Bad state value: {0} {1}")]
+    BadStateValue(String, String),
+    #[error("Next FuncRet=0 state num mismatch: {0} {1}")]
+    NextFr0StateNumMismatch(String, String),
+    #[error("Next FuncRet=1 state num mismatch {0} {1}")]
+    NextFr1StateNumMismatch(String, String),
 }
 
-impl<Label: Debug> CheckInstrAssertions for MinInfBInstrSingleSVInt<Label> {
+impl<Label: Debug> CheckInstrAssertions for MinInfBInstrSingleSVInt<Label>
+where
+    Self: Debug,
+{
     type Error = MinInfBInstrSingleSVIntCheckError;
     fn check_assertions(&self, jump_id: usize, instr2: &Self) -> Result<(), Self::Error> {
         if instr2.value != 0 {
-            return Err(MinInfBInstrSingleSVIntCheckError::BadStateValue);
+            return Err(MinInfBInstrSingleSVIntCheckError::BadStateValue(
+                format!("{:?}", self),
+                format!("{:?}", instr2),
+            ));
         }
         match jump_id {
             0 => {
                 if let Some(next0_state_num) = self.next_fr0.next_state_num {
                     if next0_state_num != instr2.state_num {
-                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr0StateNumMismatch);
+                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr0StateNumMismatch(
+                            format!("{:?}", self),
+                            format!("{:?}", instr2),
+                        ));
                     }
                 } else {
                     if self.state_num != instr2.state_num {
-                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr0StateNumMismatch);
+                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr0StateNumMismatch(
+                            format!("{:?}", self),
+                            format!("{:?}", instr2),
+                        ));
                     }
                 }
             }
             1 => {
                 if let Some(next1_state_num) = self.next_fr1.next_state_num {
                     if next1_state_num != instr2.state_num {
-                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr1StateNumMismatch);
+                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr1StateNumMismatch(
+                            format!("{:?}", self),
+                            format!("{:?}", instr2),
+                        ));
                     }
                 } else {
                     if self.state_num != instr2.state_num {
-                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr1StateNumMismatch);
+                        return Err(MinInfBInstrSingleSVIntCheckError::NextFr1StateNumMismatch(
+                            format!("{:?}", self),
+                            format!("{:?}", instr2),
+                        ));
                     }
                 }
             }
