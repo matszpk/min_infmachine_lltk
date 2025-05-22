@@ -1508,7 +1508,7 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
 
     pub fn new_01_rsv<IntoRel1: Clone>(func0: MinInfFunc, next0: IntoRel1) -> Self
     where
-        MinInfRel<Label>: From<IntoRel1>,
+        MinInfRelSV<Label>: From<IntoRel1>,
     {
         Self {
             instrs: vec![MinInfBInstrSingleSV::new(
