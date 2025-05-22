@@ -1459,146 +1459,54 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
-    // cc - current state
-    //
-    pub fn new_cc<IntoRel1: Clone, IntoRel2: Clone>(
+    pub fn new_rsv<IntoRel1: Clone, IntoRel2: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
         next0: IntoRel1,
         next1: IntoRel2,
-        state_val: usize,
-        next_count: usize,
     ) -> Self
     where
-        MinInfRel<Label>: From<IntoRel1>,
-        MinInfRel<Label>: From<IntoRel2>,
+        MinInfRelSV<Label>: From<IntoRel1>,
+        MinInfRelSV<Label>: From<IntoRel2>,
+    {
+        Self {
+            instrs: vec![MinInfBInstrSingleSV::new(func0, func1, next0, next1)],
+        }
+    }
+
+    pub fn new_func01_rsv<IntoRel1: Clone, IntoRel2: Clone>(
+        func0: MinInfFunc,
+        next0: IntoRel1,
+        next1: IntoRel2,
+    ) -> Self
+    where
+        MinInfRelSV<Label>: From<IntoRel1>,
+        MinInfRelSV<Label>: From<IntoRel2>,
+    {
+        Self {
+            instrs: vec![MinInfBInstrSingleSV::new(func0, func0, next0, next1)],
+        }
+    }
+
+    pub fn new_next01_rsv<IntoRel1: Clone>(
+        func0: MinInfFunc,
+        func1: MinInfFunc,
+        next0: IntoRel1,
+    ) -> Self
+    where
+        MinInfRelSV<Label>: From<IntoRel1>,
     {
         Self {
             instrs: vec![MinInfBInstrSingleSV::new(
                 func0,
                 func1,
-                MinInfRelSV::new(next0.clone().into(), state_val, next_count),
-                MinInfRelSV::new(next1.clone().into(), state_val, next_count),
+                next0.clone(),
+                next0,
             )],
         }
     }
 
-    pub fn new_cc2<IntoRel1: Clone, IntoRel2: Clone>(
-        func0: MinInfFunc,
-        func1: MinInfFunc,
-        next0: IntoRel1,
-        next1: IntoRel2,
-        state_val0: usize,
-        state_val1: usize,
-        next_count0: usize,
-        next_count1: usize,
-    ) -> Self
-    where
-        MinInfRel<Label>: From<IntoRel1>,
-        MinInfRel<Label>: From<IntoRel2>,
-    {
-        Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func1,
-                MinInfRelSV::new(next0.clone().into(), state_val0, next_count0),
-                MinInfRelSV::new(next1.clone().into(), state_val1, next_count1),
-            )],
-        }
-    }
-
-    pub fn new_func01_cc<IntoRel1: Clone, IntoRel2: Clone>(
-        func0: MinInfFunc,
-        next0: IntoRel1,
-        next1: IntoRel2,
-        state_val: usize,
-        next_count: usize,
-    ) -> Self
-    where
-        MinInfRel<Label>: From<IntoRel1>,
-        MinInfRel<Label>: From<IntoRel2>,
-    {
-        Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func0,
-                MinInfRelSV::new(next0.clone().into(), state_val, next_count),
-                MinInfRelSV::new(next1.clone().into(), state_val, next_count),
-            )],
-        }
-    }
-
-    pub fn new_func01_cc2<IntoRel1: Clone, IntoRel2: Clone>(
-        func0: MinInfFunc,
-        next0: IntoRel1,
-        next1: IntoRel2,
-        state_val0: usize,
-        state_val1: usize,
-        next_count0: usize,
-        next_count1: usize,
-    ) -> Self
-    where
-        MinInfRel<Label>: From<IntoRel1>,
-        MinInfRel<Label>: From<IntoRel2>,
-    {
-        Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func0,
-                MinInfRelSV::new(next0.clone().into(), state_val0, next_count0),
-                MinInfRelSV::new(next1.clone().into(), state_val1, next_count1),
-            )],
-        }
-    }
-
-    pub fn new_next01_cc<IntoRel1: Clone>(
-        func0: MinInfFunc,
-        func1: MinInfFunc,
-        next0: IntoRel1,
-        state_val: usize,
-        next_count: usize,
-    ) -> Self
-    where
-        MinInfRel<Label>: From<IntoRel1>,
-    {
-        Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func1,
-                MinInfRelSV::new(next0.clone().into(), state_val, next_count),
-                MinInfRelSV::new(next0.clone().into(), state_val, next_count),
-            )],
-        }
-    }
-
-    pub fn new_next01_cc2<IntoRel1: Clone>(
-        func0: MinInfFunc,
-        func1: MinInfFunc,
-        next0: IntoRel1,
-        state_val0: usize,
-        state_val1: usize,
-        next_count0: usize,
-        next_count1: usize,
-    ) -> Self
-    where
-        MinInfRel<Label>: From<IntoRel1>,
-    {
-        Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func1,
-                MinInfRelSV::new(next0.clone().into(), state_val0, next_count0),
-                MinInfRelSV::new(next0.clone().into(), state_val1, next_count1),
-            )],
-        }
-    }
-
-    pub fn new_01_cc<IntoRel1: Clone>(
-        func0: MinInfFunc,
-        next0: IntoRel1,
-        state_val: usize,
-        next_count: usize,
-    ) -> Self
+    pub fn new_01_rsv<IntoRel1: Clone>(func0: MinInfFunc, next0: IntoRel1) -> Self
     where
         MinInfRel<Label>: From<IntoRel1>,
     {
@@ -1606,29 +1514,8 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             instrs: vec![MinInfBInstrSingleSV::new(
                 func0,
                 func0,
-                MinInfRelSV::new(next0.clone().into(), state_val, next_count),
-                MinInfRelSV::new(next0.clone().into(), state_val, next_count),
-            )],
-        }
-    }
-
-    pub fn new_01_cc2<IntoRel1: Clone>(
-        func0: MinInfFunc,
-        next0: IntoRel1,
-        state_val0: usize,
-        state_val1: usize,
-        next_count0: usize,
-        next_count1: usize,
-    ) -> Self
-    where
-        MinInfRel<Label>: From<IntoRel1>,
-    {
-        Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func0,
-                MinInfRelSV::new(next0.clone().into(), state_val0, next_count0),
-                MinInfRelSV::new(next0.clone().into(), state_val1, next_count1),
+                next0.clone(),
+                next0,
             )],
         }
     }
