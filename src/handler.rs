@@ -1918,16 +1918,18 @@ where
 pub struct HandlerBuilder<Builder, Label, Instr> {
     b: Builder,
     routine_map: BTreeMap<String, RoutineHandler<Label>>,
-    return_bits: usize,
+    ma_return_bits: Option<usize>,
+    tb_return_bits: Option<usize>,
     _phi: std::marker::PhantomData<Instr>,
 }
 
 impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr> {
-    pub fn new(b: Builder, return_bits: usize) -> Self {
+    pub fn new(b: Builder, ma_return_bits: Option<usize>, tb_return_bits: Option<usize>) -> Self {
         Self {
             b,
             routine_map: BTreeMap::new(),
-            return_bits,
+            ma_return_bits,
+            tb_return_bits,
             _phi: std::marker::PhantomData,
         }
     }
@@ -2016,7 +2018,12 @@ where
 
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
         for (_, rh) in self.routine_map {
-            rh.try_install(None, &mut self.b)
+            let rbits = if rh.temp_buffer() {
+                self.tb_return_bits
+            } else {
+                self.ma_return_bits
+            };
+            rh.try_install(rbits, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
         }
         self.b
