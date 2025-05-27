@@ -96,6 +96,20 @@ pub trait MinInfJoinTrait {
         Self: Sized;
 }
 
+pub trait MinInfToCodeTrait<Label, Instr> {
+    type Error;
+    fn try_to_code(self) -> Result<(Vec<Instr>, Vec<(Label, usize)>), Self::Error>
+    where
+        Self: Sized;
+    fn to_code(self) -> (Vec<Instr>, Vec<(Label, usize)>)
+    where
+        Self: Sized,
+        Self::Error: Debug,
+    {
+        self.try_to_code().unwrap()
+    }
+}
+
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfRel<Label> {
     // If label is none then is relative to current position.
@@ -520,20 +534,17 @@ pub enum MinInfBuildToCodeError<RError, CAError> {
     NextOutOfRange(usize, String),
 }
 
-impl<Label, Instr> MinInfBuilder<Label, Instr>
+impl<Label, Instr> MinInfToCodeTrait<Label, MinInfInstr> for MinInfBuilder<Label, Instr>
 where
     Label: Clone + Debug + PartialEq + Eq + Hash + PartialOrd + Ord + ToString,
     Instr: Debug + TryIntoInstr<Label> + CheckInstrAssertions,
 {
-    pub fn try_to_code(
-        self,
-    ) -> Result<
-        (Vec<MinInfInstr>, Vec<(Label, usize)>),
-        MinInfBuildToCodeError<
-            <Instr as TryIntoInstr<Label>>::Error,
-            <Instr as CheckInstrAssertions>::Error,
-        >,
-    > {
+    type Error = MinInfBuildToCodeError<
+        <Instr as TryIntoInstr<Label>>::Error,
+        <Instr as CheckInstrAssertions>::Error,
+    >;
+
+    fn try_to_code(self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
         let mut out_map = self.label_map.into_iter().collect::<Vec<_>>();
         let code_len = self.code.len();
         // important: sorting map
@@ -579,14 +590,6 @@ where
         } else {
             Ok((out_code, out_map))
         }
-    }
-
-    pub fn to_code(self) -> (Vec<MinInfInstr>, Vec<(Label, usize)>)
-    where
-        <Instr as CheckInstrAssertions>::Error: Debug,
-        <Instr as TryIntoInstr<Label>>::Error: Debug,
-    {
-        self.try_to_code().unwrap()
     }
 }
 
@@ -1949,6 +1952,16 @@ where
 {
     fn get_code(&self) -> &Vec<Instr> {
         &self.builder.get_code()
+    }
+}
+
+impl<Builder, Label> MinInfToCodeTrait<Label, MinInfInstr> for MinInfWithStateVar<Builder>
+where
+    Builder: MinInfToCodeTrait<Label, MinInfInstr>,
+{
+    type Error = <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error;
+    fn try_to_code(self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
+        self.builder.try_to_code()
     }
 }
 

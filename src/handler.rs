@@ -1966,3 +1966,13 @@ where
         self.b.get_code()
     }
 }
+
+impl<Builder, Label> MinInfToCodeTrait<Label, MinInfInstr> for HandlerBuilder<Builder, Label>
+where
+    Builder: MinInfToCodeTrait<Label, MinInfInstr>,
+{
+    type Error = <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error;
+    fn try_to_code(self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
+        self.b.try_to_code()
+    }
+}
