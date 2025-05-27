@@ -1917,17 +1917,31 @@ where
 
 pub struct HandlerBuilder<Builder, Label, Instr> {
     b: Builder,
-    routine_map: HashMap<String, RoutineHandler<Label>>,
+    routine_map: BTreeMap<String, RoutineHandler<Label>>,
+    return_bits: usize,
     _phi: std::marker::PhantomData<Instr>,
 }
 
 impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr> {
-    pub fn new(b: Builder) -> Self {
+    pub fn new(b: Builder, return_bits: usize) -> Self {
         Self {
             b,
-            routine_map: HashMap::new(),
+            routine_map: BTreeMap::new(),
+            return_bits,
             _phi: std::marker::PhantomData,
         }
+    }
+    pub fn rho(&self, name: &str) -> Option<&RoutineHandler<Label>> {
+        self.routine_map.get(name)
+    }
+    pub fn rh(&self, name: &str) -> &RoutineHandler<Label> {
+        self.routine_map.get(name).unwrap()
+    }
+    pub fn rho_mut(&mut self, name: &str) -> Option<&mut RoutineHandler<Label>> {
+        self.routine_map.get_mut(name)
+    }
+    pub fn rh_mut(&mut self, name: &str) -> &mut RoutineHandler<Label> {
+        self.routine_map.get_mut(name).unwrap()
     }
 }
 
