@@ -1914,3 +1914,55 @@ where
 }
 
 // TODO: Add builder with routine handlers and other handlers.
+
+pub struct HandlerBuilder<Builder, Label> {
+    b: Builder,
+    routine_map: HashMap<String, RoutineHandler<Label>>,
+}
+
+impl<Builder, Label> HandlerBuilder<Builder, Label> {
+    pub fn new(b: Builder) -> Self {
+        Self {
+            b,
+            routine_map: HashMap::new(),
+        }
+    }
+}
+
+impl<Builder, Label> MinInfLabelTrait<Label> for HandlerBuilder<Builder, Label>
+where
+    Builder: MinInfLabelTrait<Label>,
+{
+    type Error = <Builder as MinInfLabelTrait<Label>>::Error;
+    fn try_add_label<L: Clone + Debug>(&mut self, label: L) -> Result<(), Self::Error>
+    where
+        Label: From<L>,
+    {
+        self.b.try_add_label(label)
+    }
+    fn get_label_map(&self) -> &BTreeMap<Label, usize> {
+        self.b.get_label_map()
+    }
+}
+
+impl<Builder, Label, Instr> MinInfBuilderTrait<Label, Instr> for HandlerBuilder<Builder, Label>
+where
+    Builder: MinInfBuilderTrait<Label, Instr>,
+{
+    type Error = <Builder as MinInfBuilderTrait<Label, Instr>>::Error;
+    fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Self::Error>
+    where
+        Instr: From<I>,
+    {
+        self.b.try_add_instr(instr)
+    }
+}
+
+impl<'a, Builder, Label, Instr> MinInfCodeTrait<Label, Instr> for HandlerBuilder<Builder, Label>
+where
+    Builder: MinInfCodeTrait<Label, Instr>,
+{
+    fn get_code(&self) -> &Vec<Instr> {
+        self.b.get_code()
+    }
+}

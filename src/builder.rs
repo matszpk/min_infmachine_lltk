@@ -2008,6 +2008,28 @@ where
     }
 }
 
+impl<'a, Builder, Label, Instr> MinInfBuilderTrait<Label, Instr> for LocalLabels<'a, Builder, Label>
+where
+    Builder: MinInfBuilderTrait<Label, Instr>,
+{
+    type Error = <Builder as MinInfBuilderTrait<Label, Instr>>::Error;
+    fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Self::Error>
+    where
+        Instr: From<I>,
+    {
+        self.b.try_add_instr(instr)
+    }
+}
+
+impl<'a, Builder, Label, Instr> MinInfCodeTrait<Label, Instr> for LocalLabels<'a, Builder, Label>
+where
+    Builder: MinInfCodeTrait<Label, Instr>,
+{
+    fn get_code(&self) -> &Vec<Instr> {
+        self.b.get_code()
+    }
+}
+
 pub type MISimpleBuilder = MinInfBuilder<String, MinInfBuildInstr<String>>;
 pub type MIStdSVRootBuilder = MinInfBuilder<String, MinInfBInstrSingleSVInt<String>>;
 pub type MIStdSVBuilder = MinInfWithStateVar<MIStdSVRootBuilder>;
