@@ -1915,21 +1915,23 @@ where
 
 // TODO: Add builder with routine handlers and other handlers.
 
-pub struct HandlerBuilder<Builder, Label> {
+pub struct HandlerBuilder<Builder, Label, Instr> {
     b: Builder,
     routine_map: HashMap<String, RoutineHandler<Label>>,
+    _phi: std::marker::PhantomData<Instr>,
 }
 
-impl<Builder, Label> HandlerBuilder<Builder, Label> {
+impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr> {
     pub fn new(b: Builder) -> Self {
         Self {
             b,
             routine_map: HashMap::new(),
+            _phi: std::marker::PhantomData,
         }
     }
 }
 
-impl<Builder, Label> MinInfLabelTrait<Label> for HandlerBuilder<Builder, Label>
+impl<Builder, Label, Instr> MinInfLabelTrait<Label> for HandlerBuilder<Builder, Label, Instr>
 where
     Builder: MinInfLabelTrait<Label>,
 {
@@ -1945,7 +1947,8 @@ where
     }
 }
 
-impl<Builder, Label, Instr> MinInfBuilderTrait<Label, Instr> for HandlerBuilder<Builder, Label>
+impl<Builder, Label, Instr> MinInfBuilderTrait<Label, Instr>
+    for HandlerBuilder<Builder, Label, Instr>
 where
     Builder: MinInfBuilderTrait<Label, Instr>,
 {
@@ -1958,7 +1961,8 @@ where
     }
 }
 
-impl<'a, Builder, Label, Instr> MinInfCodeTrait<Label, Instr> for HandlerBuilder<Builder, Label>
+impl<'a, Builder, Label, Instr> MinInfCodeTrait<Label, Instr>
+    for HandlerBuilder<Builder, Label, Instr>
 where
     Builder: MinInfCodeTrait<Label, Instr>,
 {
@@ -1967,12 +1971,42 @@ where
     }
 }
 
-impl<Builder, Label> MinInfToCodeTrait<Label, MinInfInstr> for HandlerBuilder<Builder, Label>
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum HandlerBuilderToCodeError<E1, E2> {
+    #[error("ToCode: {0}")]
+    ToCode(E1),
+    #[error("RH: {0}")]
+    RoutineHandler(E2),
+}
+
+impl<Builder, Label, Instr> MinInfToCodeTrait<Label, MinInfInstr>
+    for HandlerBuilder<Builder, Label, Instr>
 where
-    Builder: MinInfToCodeTrait<Label, MinInfInstr>,
+    Label: Clone + From<String>,
+    Label: std::fmt::Display,
+    MinInfRel<Label>: From<Label>,
+    Builder: MinInfToCodeTrait<Label, MinInfInstr>
+        + MinInfBuilderTrait<Label, Instr>
+        + MinInfLabelTrait<Label>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
 {
-    type Error = <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error;
-    fn try_to_code(self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
-        self.b.try_to_code()
+    type Error = HandlerBuilderToCodeError<
+        <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
+        RoutineHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >;
+
+    fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
+        for (_, rh) in self.routine_map {
+            rh.try_install(None, &mut self.b)
+                .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
+        }
+        self.b
+            .try_to_code()
+            .map_err(|e| HandlerBuilderToCodeError::ToCode(e))
     }
 }
