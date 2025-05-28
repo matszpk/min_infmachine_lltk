@@ -1,0 +1,227 @@
+use crate::builder::*;
+use crate::handler::*;
+use crate::*;
+
+use std::collections::BTreeMap;
+
+// CE - call error type
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum HandlerBuilderError<CE> {
+    #[error("BuilderHandler: Routine {0} already exists")]
+    RoutineAlreadyExists(String),
+    #[error("BuilderHandler: Routine {0} not found")]
+    RoutineNotFound(String),
+    #[error("BuilderHandler: CallError: {0}")]
+    RoutineCall(CE),
+}
+
+pub struct HandlerBuilder<Builder, Label, Instr> {
+    b: Builder,
+    routine_map: BTreeMap<String, RoutineHandler<Label>>,
+    ma_return_bits: Option<usize>,
+    tb_return_bits: Option<usize>,
+    _phi: std::marker::PhantomData<Instr>,
+}
+
+impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr>
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    MinInfRel<Label>: From<Label>,
+{
+    pub fn new(b: Builder, ma_return_bits: Option<usize>, tb_return_bits: Option<usize>) -> Self {
+        Self {
+            b,
+            routine_map: BTreeMap::new(),
+            ma_return_bits,
+            tb_return_bits,
+            _phi: std::marker::PhantomData,
+        }
+    }
+
+    pub fn ma_return_bits(&self) -> Option<usize> {
+        self.ma_return_bits
+    }
+
+    pub fn tb_return_bits(&self) -> Option<usize> {
+        self.tb_return_bits
+    }
+
+    pub fn add_routine(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderError<()>> {
+        if self.routine_map.contains_key(name) {
+            return Err(HandlerBuilderError::RoutineAlreadyExists(name.to_string()));
+        }
+        let rh = RoutineHandler::new(name, temp_buffer, true);
+        self.routine_map.insert(name.to_string(), rh);
+        Ok(())
+    }
+
+    pub fn add_routine_l<L: Clone>(
+        &mut self,
+        name: L,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderError<()>>
+    where
+        Label: From<L>,
+    {
+        let name_s = Label::from(name.clone()).to_string();
+        if self.routine_map.contains_key(&name_s) {
+            return Err(HandlerBuilderError::RoutineAlreadyExists(name_s.clone()));
+        }
+        let rh = RoutineHandler::new_l(name, temp_buffer, true);
+        self.routine_map.insert(name_s, rh);
+        Ok(())
+    }
+
+    pub fn add_routine_ll<L: Clone>(
+        &mut self,
+        name: Label,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderError<()>> {
+        let name_s = name.clone().to_string();
+        if self.routine_map.contains_key(&name_s) {
+            return Err(HandlerBuilderError::RoutineAlreadyExists(name_s.clone()));
+        }
+        let rh = RoutineHandler::new_l(name, temp_buffer, true);
+        self.routine_map.insert(name_s, rh);
+        Ok(())
+    }
+
+    pub fn has_routine(&self, name: &str) -> bool {
+        self.routine_map.contains_key(name)
+    }
+
+    pub fn rho(&self, name: &str) -> Option<&RoutineHandler<Label>> {
+        self.routine_map.get(name)
+    }
+    pub fn rh(&self, name: &str) -> &RoutineHandler<Label> {
+        self.routine_map.get(name).unwrap()
+    }
+    pub fn rho_mut(&mut self, name: &str) -> Option<&mut RoutineHandler<Label>> {
+        self.routine_map.get_mut(name)
+    }
+    pub fn rh_mut(&mut self, name: &str) -> &mut RoutineHandler<Label> {
+        self.routine_map.get_mut(name).unwrap()
+    }
+}
+
+impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+{
+    // routine call
+    pub fn try_call_01(
+        &mut self,
+        rname: &str,
+        func: MinInfFunc,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            RoutineHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+            >,
+        >,
+    > {
+        let (b, rm) = (&mut self.b, &mut self.routine_map);
+        let rh = rm.get_mut(rname).unwrap();
+        try_routine_call_01(rh, b, func).map_err(|e| HandlerBuilderError::RoutineCall(e))
+    }
+
+    pub fn call_01(&mut self, rname: &str, func: MinInfFunc) {
+        self.try_call_01(rname, func).unwrap();
+    }
+}
+
+impl<Builder, Label, Instr> MinInfLabelTrait<Label> for HandlerBuilder<Builder, Label, Instr>
+where
+    Builder: MinInfLabelTrait<Label>,
+{
+    type Error = <Builder as MinInfLabelTrait<Label>>::Error;
+    fn try_add_label<L: Clone + Debug>(&mut self, label: L) -> Result<(), Self::Error>
+    where
+        Label: From<L>,
+    {
+        self.b.try_add_label(label)
+    }
+    fn get_label_map(&self) -> &BTreeMap<Label, usize> {
+        self.b.get_label_map()
+    }
+}
+
+impl<Builder, Label, Instr> MinInfBuilderTrait<Label, Instr>
+    for HandlerBuilder<Builder, Label, Instr>
+where
+    Builder: MinInfBuilderTrait<Label, Instr>,
+{
+    type Error = <Builder as MinInfBuilderTrait<Label, Instr>>::Error;
+    fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Self::Error>
+    where
+        Instr: From<I>,
+    {
+        self.b.try_add_instr(instr)
+    }
+}
+
+impl<'a, Builder, Label, Instr> MinInfCodeTrait<Label, Instr>
+    for HandlerBuilder<Builder, Label, Instr>
+where
+    Builder: MinInfCodeTrait<Label, Instr>,
+{
+    fn get_code(&self) -> &Vec<Instr> {
+        self.b.get_code()
+    }
+}
+
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum HandlerBuilderToCodeError<E1, E2> {
+    #[error("ToCode: {0}")]
+    ToCode(E1),
+    #[error("RH: {0}")]
+    RoutineHandler(E2),
+}
+
+impl<Builder, Label, Instr> MinInfToCodeTrait<Label, MinInfInstr>
+    for HandlerBuilder<Builder, Label, Instr>
+where
+    Label: Clone + From<String>,
+    Label: std::fmt::Display,
+    MinInfRel<Label>: From<Label>,
+    Builder: MinInfToCodeTrait<Label, MinInfInstr>
+        + MinInfBuilderTrait<Label, Instr>
+        + MinInfLabelTrait<Label>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    type Error = HandlerBuilderToCodeError<
+        <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
+        RoutineHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >;
+
+    fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
+        for (_, rh) in self.routine_map {
+            let rbits = if rh.temp_buffer() {
+                self.tb_return_bits
+            } else {
+                self.ma_return_bits
+            };
+            rh.try_install(rbits, &mut self.b)
+                .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
+        }
+        self.b
+            .try_to_code()
+            .map_err(|e| HandlerBuilderToCodeError::ToCode(e))
+    }
+}

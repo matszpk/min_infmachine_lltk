@@ -489,4 +489,5 @@ where
 
 pub mod builder;
 pub mod handler;
+pub mod handler_builder;
 pub mod table_opt;
