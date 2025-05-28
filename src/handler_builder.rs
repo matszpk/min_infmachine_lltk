@@ -17,7 +17,7 @@ pub enum HandlerBuilderError<CE> {
 
 pub struct HandlerBuilder<Builder, Label, Instr> {
     pub b: Builder,
-    routine_map: BTreeMap<String, RoutineHandler<Label>>,
+    routine_map: BTreeMap<String, (RoutineHandler<Label>, Builder)>,
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
     _phi: std::marker::PhantomData<Instr>,
@@ -58,12 +58,13 @@ where
         &mut self,
         name: &str,
         temp_buffer: bool,
+        rb: Builder,
     ) -> Result<(), HandlerBuilderError<()>> {
         if self.routine_map.contains_key(name) {
             return Err(HandlerBuilderError::RoutineAlreadyExists(name.to_string()));
         }
         let rh = RoutineHandler::new(name, temp_buffer, true);
-        self.routine_map.insert(name.to_string(), rh);
+        self.routine_map.insert(name.to_string(), (rh, rb));
         Ok(())
     }
 
@@ -71,6 +72,7 @@ where
         &mut self,
         name: L,
         temp_buffer: bool,
+        rb: Builder,
     ) -> Result<(), HandlerBuilderError<()>>
     where
         Label: From<L>,
@@ -80,7 +82,7 @@ where
             return Err(HandlerBuilderError::RoutineAlreadyExists(name_s.clone()));
         }
         let rh = RoutineHandler::new_l(name, temp_buffer, true);
-        self.routine_map.insert(name_s, rh);
+        self.routine_map.insert(name_s, (rh, rb));
         Ok(())
     }
 
@@ -88,13 +90,14 @@ where
         &mut self,
         name: Label,
         temp_buffer: bool,
+        rb: Builder,
     ) -> Result<(), HandlerBuilderError<()>> {
         let name_s = name.clone().to_string();
         if self.routine_map.contains_key(&name_s) {
             return Err(HandlerBuilderError::RoutineAlreadyExists(name_s.clone()));
         }
         let rh = RoutineHandler::new_l(name, temp_buffer, true);
-        self.routine_map.insert(name_s, rh);
+        self.routine_map.insert(name_s, (rh, rb));
         Ok(())
     }
 
@@ -103,16 +106,16 @@ where
     }
 
     pub fn rho(&self, name: &str) -> Option<&RoutineHandler<Label>> {
-        self.routine_map.get(name)
+        self.routine_map.get(name).map(|(rh, _)| rh)
     }
     pub fn rh(&self, name: &str) -> &RoutineHandler<Label> {
-        self.routine_map.get(name).unwrap()
+        self.routine_map.get(name).map(|(rh, _)| rh).unwrap()
     }
     pub fn rho_mut(&mut self, name: &str) -> Option<&mut RoutineHandler<Label>> {
-        self.routine_map.get_mut(name)
+        self.routine_map.get_mut(name).map(|(rh, _)| rh)
     }
     pub fn rh_mut(&mut self, name: &str) -> &mut RoutineHandler<Label> {
-        self.routine_map.get_mut(name).unwrap()
+        self.routine_map.get_mut(name).map(|(rh, _)| rh).unwrap()
     }
 }
 
@@ -135,7 +138,7 @@ where
             >,
         >,
     > {
-        if let Some(rh) = self.routine_map.get_mut(name) {
+        if let Some((rh, _)) = self.routine_map.get_mut(name) {
             Ok((&mut self.b, rh))
         } else {
             Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
@@ -444,11 +447,13 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum HandlerBuilderToCodeError<E1, E2> {
+pub enum HandlerBuilderToCodeError<E1, E2, E3> {
     #[error("ToCode: {0}")]
     ToCode(E1),
     #[error("RH: {0}")]
     RoutineHandler(E2),
+    #[error("Join {0}: {1}")]
+    Join(String, E3),
 }
 
 impl<Builder, Label, Instr> MinInfToCodeTrait<Label, MinInfInstr>
@@ -463,6 +468,7 @@ where
     Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
     <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+    Builder: MinInfJoinTrait,
 {
     type Error = HandlerBuilderToCodeError<
         <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
@@ -470,10 +476,13 @@ where
             <Builder as MinInfLabelTrait<Label>>::Error,
             <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
         >,
+        <Builder as MinInfJoinTrait>::Error,
     >;
 
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
-        for (_, rh) in self.routine_map {
+        let mut rbs = vec![];
+        for (_, (rh, rb)) in self.routine_map {
+            let name = rh.name().clone().to_string();
             let rbits = if rh.temp_buffer() {
                 self.tb_return_bits
             } else {
@@ -481,6 +490,12 @@ where
             };
             rh.try_install(rbits, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
+            rbs.push((name, rb));
+        }
+        for (name, rb) in rbs {
+            self.b
+                .join(rb)
+                .map_err(|e| HandlerBuilderToCodeError::Join(name, e))?;
         }
         self.b
             .try_to_code()

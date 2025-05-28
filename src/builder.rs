@@ -1972,6 +1972,17 @@ where
     }
 }
 
+impl<Builder> MinInfJoinTrait for MinInfWithStateVar<Builder>
+where
+    Builder: MinInfJoinTrait,
+{
+    type Error = <Builder as MinInfJoinTrait>::Error;
+
+    fn join(&mut self, second: Self) -> Result<(), Self::Error> {
+        self.builder.join(second.builder)
+    }
+}
+
 // Local label handler
 
 pub struct LocalLabels<'a, Builder, Label> {
