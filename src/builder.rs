@@ -110,6 +110,11 @@ pub trait MinInfToCodeTrait<Label, Instr> {
     }
 }
 
+pub trait MinInfStateNumTrait {
+    fn state_num(&self) -> usize;
+    fn switch(&mut self, state_num: usize) -> usize;
+}
+
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfRel<Label> {
     // If label is none then is relative to current position.
@@ -1882,12 +1887,14 @@ impl<Builder> MinInfWithStateVar<Builder> {
     pub fn free(self) -> Builder {
         self.builder
     }
+}
 
-    pub fn state_num(&self) -> usize {
+impl<Builder> MinInfStateNumTrait for MinInfWithStateVar<Builder> {
+    fn state_num(&self) -> usize {
         self.state_num
     }
 
-    pub fn switch(&mut self, state_num: usize) -> usize {
+    fn switch(&mut self, state_num: usize) -> usize {
         let old_state_num = self.state_num;
         if self.state_num != state_num {
             self.state_num = state_num;
@@ -2040,6 +2047,18 @@ where
 {
     fn get_code(&self) -> &Vec<Instr> {
         self.b.get_code()
+    }
+}
+
+impl<'a, Builder, Label> MinInfStateNumTrait for LocalLabels<'a, Builder, Label>
+where
+    Builder: MinInfStateNumTrait,
+{
+    fn state_num(&self) -> usize {
+        self.b.state_num()
+    }
+    fn switch(&mut self, state_num: usize) -> usize {
+        self.b.switch(state_num)
     }
 }
 

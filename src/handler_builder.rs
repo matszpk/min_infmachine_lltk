@@ -242,3 +242,15 @@ where
             .map_err(|e| HandlerBuilderToCodeError::ToCode(e))
     }
 }
+
+impl<Builder, Label, Instr> MinInfStateNumTrait for HandlerBuilder<Builder, Label, Instr>
+where
+    Builder: MinInfStateNumTrait,
+{
+    fn state_num(&self) -> usize {
+        self.b.state_num()
+    }
+    fn switch(&mut self, state_num: usize) -> usize {
+        self.b.switch(state_num)
+    }
+}
