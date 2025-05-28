@@ -117,10 +117,28 @@ where
     <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
-    // routine call
+    fn rh_mut_helper(
+        &mut self,
+        name: &str,
+    ) -> Result<
+        (&mut Builder, &mut RoutineHandler<Label>),
+        HandlerBuilderError<
+            RoutineHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+            >,
+        >,
+    > {
+        if let Some(rh) = self.routine_map.get_mut(name) {
+            Ok((&mut self.b, rh))
+        } else {
+            Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
+        }
+    }
+
     pub fn try_call_01(
         &mut self,
-        rname: &str,
+        name: &str,
         func: MinInfFunc,
     ) -> Result<
         (),
@@ -131,13 +149,12 @@ where
             >,
         >,
     > {
-        let (b, rm) = (&mut self.b, &mut self.routine_map);
-        let rh = rm.get_mut(rname).unwrap();
+        let (b, rh) = self.rh_mut_helper(name)?;
         try_routine_call_01(rh, b, func).map_err(|e| HandlerBuilderError::RoutineCall(e))
     }
 
-    pub fn call_01(&mut self, rname: &str, func: MinInfFunc) {
-        self.try_call_01(rname, func).unwrap();
+    pub fn call_01(&mut self, name: &str, func: MinInfFunc) {
+        self.try_call_01(name, func).unwrap();
     }
 }
 
