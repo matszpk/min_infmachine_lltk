@@ -16,7 +16,7 @@ pub enum HandlerBuilderError<CE> {
 }
 
 pub struct HandlerBuilder<Builder, Label, Instr> {
-    b: Builder,
+    pub b: Builder,
     routine_map: BTreeMap<String, RoutineHandler<Label>>,
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
