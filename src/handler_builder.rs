@@ -23,6 +23,14 @@ pub struct HandlerBuilder<Builder, Label, Instr> {
     _phi: std::marker::PhantomData<Instr>,
 }
 
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum HandlerBuilderSkipError<BAE> {
+    #[error("HandlerBuilder: No return bits set")]
+    NoReturnBitsSet,
+    #[error("HandlerBuilder: BuilderError {0}")]
+    BuilderError(#[from] BAE),
+}
+
 impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr>
 where
     Label: Clone + From<Label> + From<String> + std::fmt::Display,
@@ -260,6 +268,72 @@ where
         try_routine_call_fr1(rh, b, func_fr0, func_fr1, rel)
             .map_err(|e| HandlerBuilderError::RoutineCall(e))
     }
+
+    #[inline]
+    fn b_instr<I>(
+        &mut self,
+        instr: I,
+    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, Instr>>::Error>>
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<I>,
+    {
+        Ok(self.b.try_add_instr(instr)?)
+    }
+
+    pub fn try_skip_ret(
+        &mut self,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, Instr>>::Error>>
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    {
+        if temp_buffer {
+            if let Some(tb_return_bits) = self.tb_return_bits {
+                for _ in 0..tb_return_bits {
+                    self.b_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))?;
+                }
+            } else {
+                return Err(HandlerBuilderSkipError::NoReturnBitsSet);
+            }
+        } else {
+            if let Some(ma_return_bits) = self.ma_return_bits {
+                for _ in 0..ma_return_bits {
+                    self.b_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))?;
+                }
+            } else {
+                return Err(HandlerBuilderSkipError::NoReturnBitsSet);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn try_back_ret(
+        &mut self,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, Instr>>::Error>>
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    {
+        if temp_buffer {
+            if let Some(tb_return_bits) = self.tb_return_bits {
+                for _ in 0..tb_return_bits {
+                    self.b_instr((MINF_TBB, MINF_TBB, 1isize.into(), 1isize.into()))?;
+                }
+            } else {
+                return Err(HandlerBuilderSkipError::NoReturnBitsSet);
+            }
+        } else {
+            if let Some(ma_return_bits) = self.ma_return_bits {
+                for _ in 0..ma_return_bits {
+                    self.b_instr((MINF_MAB, MINF_MAB, 1isize.into(), 1isize.into()))?;
+                }
+            } else {
+                return Err(HandlerBuilderSkipError::NoReturnBitsSet);
+            }
+        }
+        Ok(())
+    }
 }
 
 impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr>
@@ -273,6 +347,59 @@ where
 {
     pub fn call_01(&mut self, name: &str, func: MinInfFunc) {
         self.try_call_01(name, func).unwrap();
+    }
+
+    pub fn call(&mut self, name: &str, func_fr0: MinInfFunc, func_fr1: MinInfFunc) {
+        self.try_call(name, func_fr0, func_fr1).unwrap();
+    }
+
+    pub fn call_fr0_01<IntoRel>(&mut self, name: &str, func: MinInfFunc, rel: IntoRel)
+    where
+        Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_call_fr0_01(name, func, rel).unwrap();
+    }
+
+    pub fn call_fr0<IntoRel>(
+        &mut self,
+        name: &str,
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_call_fr0(name, func_fr0, func_fr1, rel).unwrap();
+    }
+
+    pub fn call_fr1_01<IntoRel>(&mut self, name: &str, func: MinInfFunc, rel: IntoRel)
+    where
+        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_call_fr1_01(name, func, rel).unwrap();
+    }
+
+    pub fn call_fr1<IntoRel>(
+        &mut self,
+        name: &str,
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_call_fr1(name, func_fr0, func_fr1, rel).unwrap();
+    }
+
+    pub fn skip_ret(&mut self, temp_buffer: bool) {
+        self.try_skip_ret(temp_buffer).unwrap();
+    }
+    pub fn back_ret(&mut self, temp_buffer: bool) {
+        self.try_back_ret(temp_buffer).unwrap();
     }
 }
 
