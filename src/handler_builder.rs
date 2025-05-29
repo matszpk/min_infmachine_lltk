@@ -91,6 +91,12 @@ where
     pub fn tb_return_bits(&self) -> Option<usize> {
         self.tb_return_bits
     }
+
+    pub fn routine_map(
+        &self,
+    ) -> Ref<BTreeMap<String, (RefCell<RoutineHandler<Label>>, RefCell<Self>)>> {
+        self.routine_map.borrow()
+    }
 }
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
