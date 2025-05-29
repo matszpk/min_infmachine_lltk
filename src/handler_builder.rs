@@ -64,7 +64,7 @@ where
         self.tb_return_bits
     }
 
-    pub fn add_routine(
+    pub fn try_add_routine(
         &mut self,
         name: &str,
         temp_buffer: bool,
@@ -78,7 +78,11 @@ where
         Ok(())
     }
 
-    pub fn add_routine_l<L: Clone>(
+    pub fn add_routine(&mut self, name: &str, temp_buffer: bool, rb: Builder) {
+        self.try_add_routine(name, temp_buffer, rb).unwrap();
+    }
+
+    pub fn try_add_routine_l<L: Clone>(
         &mut self,
         name: L,
         temp_buffer: bool,
@@ -96,7 +100,14 @@ where
         Ok(())
     }
 
-    pub fn add_routine_ll<L: Clone>(
+    pub fn add_routine_l<L: Clone>(&mut self, name: L, temp_buffer: bool, rb: Builder)
+    where
+        Label: From<L>,
+    {
+        self.try_add_routine_l(name, temp_buffer, rb).unwrap();
+    }
+
+    pub fn try_add_routine_ll(
         &mut self,
         name: Label,
         temp_buffer: bool,
@@ -109,6 +120,10 @@ where
         let rh = RoutineHandler::new_l(name, temp_buffer, true);
         self.routine_map.insert(name_s, (rh, rb));
         Ok(())
+    }
+
+    pub fn add_routine_ll(&mut self, name: Label, temp_buffer: bool, rb: Builder) {
+        self.try_add_routine_ll(name, temp_buffer, rb).unwrap();
     }
 
     pub fn has_routine(&self, name: &str) -> bool {
