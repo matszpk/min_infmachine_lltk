@@ -4,6 +4,8 @@ use std::hash::Hash;
 
 use super::*;
 
+// Add Default impl.
+
 //
 
 pub trait LabelJoin<Rhs: ?Sized = Self> {

@@ -7,6 +7,9 @@ use std::collections::BTreeMap;
 use std::ops::DerefMut;
 use std::rc::Rc;
 
+// TODO: Add call_2
+// Add Default impl.
+
 // CE - call error type
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum HandlerBuilderError<CE> {
