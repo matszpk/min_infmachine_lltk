@@ -15,11 +15,12 @@ pub enum HandlerBuilderError<CE> {
     RoutineCall(CE),
 }
 
-pub struct HandlerBuilder<Builder, Label, Instr> {
+pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     pub b: Builder,
     routine_map: BTreeMap<String, (RoutineHandler<Label>, Builder)>,
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
+    _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
 
@@ -31,7 +32,7 @@ pub enum HandlerBuilderSkipError<BAE> {
     BuilderError(#[from] BAE),
 }
 
-impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr>
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Label: Clone + From<Label> + From<String> + std::fmt::Display,
     MinInfRel<Label>: From<Label>,
@@ -42,6 +43,7 @@ where
             routine_map: BTreeMap::new(),
             ma_return_bits,
             tb_return_bits,
+            _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
     }
@@ -52,6 +54,7 @@ where
             routine_map: BTreeMap::new(),
             ma_return_bits: return_bits,
             tb_return_bits: return_bits,
+            _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
     }
@@ -144,11 +147,11 @@ where
     }
 }
 
-impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr>
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
     Label: Clone + std::fmt::Display + From<String>,
-    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     MinInfRel<Label>: From<Label>,
 {
     fn rh_mut_helper(
@@ -159,7 +162,7 @@ where
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     > {
@@ -179,7 +182,7 @@ where
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     > {
@@ -197,7 +200,7 @@ where
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     > {
@@ -215,12 +218,12 @@ where
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
-        Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         let (b, rh) = self.rh_mut_helper(name)?;
@@ -238,12 +241,12 @@ where
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
-        Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         let (b, rh) = self.rh_mut_helper(name)?;
@@ -261,12 +264,12 @@ where
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
-        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         let (b, rh) = self.rh_mut_helper(name)?;
@@ -284,12 +287,12 @@ where
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
-        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         let (b, rh) = self.rh_mut_helper(name)?;
@@ -301,10 +304,9 @@ where
     fn b_instr<I>(
         &mut self,
         instr: I,
-    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, Instr>>::Error>>
+    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, PutInstr>>::Error>>
     where
-        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
-        Instr: From<I>,
+        PutInstr: From<I>,
     {
         Ok(self.b.try_add_instr(instr)?)
     }
@@ -312,9 +314,7 @@ where
     pub fn try_skip_ret(
         &mut self,
         temp_buffer: bool,
-    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, Instr>>::Error>>
-    where
-        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, PutInstr>>::Error>>
     {
         if temp_buffer {
             if let Some(tb_return_bits) = self.tb_return_bits {
@@ -339,9 +339,7 @@ where
     pub fn try_back_ret(
         &mut self,
         temp_buffer: bool,
-    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, Instr>>::Error>>
-    where
-        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    ) -> Result<(), HandlerBuilderSkipError<<Builder as MinInfBuilderTrait<Label, PutInstr>>::Error>>
     {
         if temp_buffer {
             if let Some(tb_return_bits) = self.tb_return_bits {
@@ -364,13 +362,13 @@ where
     }
 }
 
-impl<Builder, Label, Instr> HandlerBuilder<Builder, Label, Instr>
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
     Label: Clone + std::fmt::Display + From<String>,
-    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     MinInfRel<Label>: From<Label>,
-    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
     pub fn call_01(&mut self, name: &str, func: MinInfFunc) {
@@ -383,7 +381,7 @@ where
 
     pub fn call_fr0_01<IntoRel>(&mut self, name: &str, func: MinInfFunc, rel: IntoRel)
     where
-        Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         self.try_call_fr0_01(name, func, rel).unwrap();
@@ -396,7 +394,7 @@ where
         func_fr1: MinInfFunc,
         rel: IntoRel,
     ) where
-        Instr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         self.try_call_fr0(name, func_fr0, func_fr1, rel).unwrap();
@@ -404,7 +402,7 @@ where
 
     pub fn call_fr1_01<IntoRel>(&mut self, name: &str, func: MinInfFunc, rel: IntoRel)
     where
-        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         self.try_call_fr1_01(name, func, rel).unwrap();
@@ -417,7 +415,7 @@ where
         func_fr1: MinInfFunc,
         rel: IntoRel,
     ) where
-        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         MinInfRel<Label>: From<IntoRel>,
     {
         self.try_call_fr1(name, func_fr0, func_fr1, rel).unwrap();
@@ -431,7 +429,8 @@ where
     }
 }
 
-impl<Builder, Label, Instr> MinInfLabelTrait<Label> for HandlerBuilder<Builder, Label, Instr>
+impl<Builder, Label, Instr, PutInstr> MinInfLabelTrait<Label>
+    for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Builder: MinInfLabelTrait<Label>,
 {
@@ -447,22 +446,22 @@ where
     }
 }
 
-impl<Builder, Label, Instr> MinInfBuilderTrait<Label, Instr>
-    for HandlerBuilder<Builder, Label, Instr>
+impl<Builder, Label, Instr, PutInstr> MinInfBuilderTrait<Label, PutInstr>
+    for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Builder: MinInfBuilderTrait<Label, Instr>,
+    Builder: MinInfBuilderTrait<Label, PutInstr>,
 {
-    type Error = <Builder as MinInfBuilderTrait<Label, Instr>>::Error;
+    type Error = <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error;
     fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Self::Error>
     where
-        Instr: From<I>,
+        PutInstr: From<I>,
     {
         self.b.try_add_instr(instr)
     }
 }
 
-impl<'a, Builder, Label, Instr> MinInfCodeTrait<Label, Instr>
-    for HandlerBuilder<Builder, Label, Instr>
+impl<'a, Builder, Label, Instr, PutInstr> MinInfCodeTrait<Label, Instr>
+    for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Builder: MinInfCodeTrait<Label, Instr>,
 {
@@ -481,25 +480,25 @@ pub enum HandlerBuilderToCodeError<E1, E2, E3> {
     Join(String, E3),
 }
 
-impl<Builder, Label, Instr> MinInfToCodeTrait<Label, MinInfInstr>
-    for HandlerBuilder<Builder, Label, Instr>
+impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
+    for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Label: Clone + From<String>,
     Label: std::fmt::Display,
     MinInfRel<Label>: From<Label>,
     Builder: MinInfToCodeTrait<Label, MinInfInstr>
-        + MinInfBuilderTrait<Label, Instr>
+        + MinInfBuilderTrait<Label, PutInstr>
         + MinInfLabelTrait<Label>,
-    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
-    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
     Builder: MinInfJoinTrait,
 {
     type Error = HandlerBuilderToCodeError<
         <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
         RoutineHandlerError<
             <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
         >,
         <Builder as MinInfJoinTrait>::Error,
     >;
@@ -528,7 +527,8 @@ where
     }
 }
 
-impl<Builder, Label, Instr> MinInfStateNumTrait for HandlerBuilder<Builder, Label, Instr>
+impl<Builder, Label, Instr, PutInstr> MinInfStateNumTrait
+    for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Builder: MinInfStateNumTrait,
 {
@@ -544,6 +544,7 @@ pub type MISimpleHBuilder = HandlerBuilder<
     MinInfBuilder<String, MinInfBuildInstr<String>>,
     String,
     MinInfBuildInstr<String>,
+    MinInfBuildInstr<String>,
 >;
 pub fn mi_simple_hbuilder_new(
     ma_return_bits: Option<usize>,
@@ -555,7 +556,8 @@ pub fn mi_simple_hbuilder_new_1(return_bits: Option<usize>) -> MISimpleHBuilder 
     MISimpleHBuilder::new_1(MinInfBuilder::new(), return_bits)
 }
 
-pub type MIStdSVHBuilder = HandlerBuilder<MIStdSVBuilder, String, MinInfBInstrSingleSVInt<String>>;
+pub type MIStdSVHBuilder =
+    HandlerBuilder<MIStdSVBuilder, String, MinInfBInstrSingleSVInt<String>, MinInfBInstrSV<String>>;
 pub fn mi_std_sv_hbuilder_new(
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
