@@ -4,6 +4,8 @@ use crate::*;
 
 use std::collections::BTreeMap;
 
+// TODO: Add ability to call to other builders - routine builders.
+
 // CE - call error type
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum HandlerBuilderError<CE> {
