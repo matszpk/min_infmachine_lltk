@@ -4,7 +4,7 @@ use crate::*;
 
 use std::cell::{Ref, RefCell, RefMut};
 use std::collections::BTreeMap;
-use std::ops::DerefMut;
+use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
 // CE - call error type
@@ -20,7 +20,7 @@ pub enum HandlerBuilderError<CE> {
 
 pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     pub b: Builder,
-    routine_map: Rc<RefCell<BTreeMap<String, (RoutineHandler<Label>, Self)>>>,
+    routine_map: Rc<RefCell<BTreeMap<String, (RefCell<RoutineHandler<Label>>, Self)>>>,
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
     _phpi: std::marker::PhantomData<PutInstr>,
@@ -117,7 +117,10 @@ where
             }
             let rh = RoutineHandler::new(name, temp_buffer, true);
             let ret_label = rh.jump_to_return();
-            rm.insert(name.to_string(), (rh, self.new_with_routine_map(rb)));
+            rm.insert(
+                name.to_string(),
+                (RefCell::new(rh), self.new_with_routine_map(rb)),
+            );
             ret_label
         };
         let mut newrb = RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
@@ -158,7 +161,10 @@ where
             }
             let rh = RoutineHandler::new_l(name, temp_buffer, true);
             let ret_label = rh.jump_to_return();
-            rm.insert(name_s.clone(), (rh, self.new_with_routine_map(rb)));
+            rm.insert(
+                name_s.clone(),
+                (RefCell::new(rh), self.new_with_routine_map(rb)),
+            );
             ret_label
         };
         let mut newrb = RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
@@ -199,7 +205,10 @@ where
             }
             let rh = RoutineHandler::new_l(name, temp_buffer, true);
             let ret_label = rh.jump_to_return();
-            rm.insert(name_s.clone(), (rh, self.new_with_routine_map(rb)));
+            rm.insert(
+                name_s.clone(),
+                (RefCell::new(rh), self.new_with_routine_map(rb)),
+            );
             ret_label
         };
         let mut newrb = RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
@@ -287,39 +296,6 @@ where
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display,
-    MinInfRel<Label>: From<Label>,
-{
-    pub fn rho(&self, name: &str) -> Option<Ref<RoutineHandler<Label>>> {
-        Ref::filter_map(self.routine_map.borrow(), |rm| {
-            rm.get(name).map(|(rh, _)| rh)
-        })
-        .ok()
-    }
-    pub fn rho_mut(&self, name: &str) -> Option<RefMut<RoutineHandler<Label>>> {
-        RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
-            rm.get_mut(name).map(|(rh, _)| rh)
-        })
-        .ok()
-    }
-    pub fn rh(&self, name: &str) -> Ref<RoutineHandler<Label>> {
-        Ref::filter_map(self.routine_map.borrow(), |rm| {
-            rm.get(name).map(|(rh, _)| rh)
-        })
-        .ok()
-        .unwrap()
-    }
-    pub fn rh_mut(&self, name: &str) -> RefMut<RoutineHandler<Label>> {
-        RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
-            rm.get_mut(name).map(|(rh, _)| rh)
-        })
-        .ok()
-        .unwrap()
-    }
-}
-
-impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
-where
     Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
     Label: Clone + std::fmt::Display + From<String>,
     PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
@@ -329,7 +305,7 @@ where
         &mut self,
         name: &str,
     ) -> Result<
-        (&mut Builder, RefMut<RoutineHandler<Label>>),
+        (&mut Builder, Ref<RefCell<RoutineHandler<Label>>>),
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
@@ -337,12 +313,48 @@ where
             >,
         >,
     > {
-        if let Some(rh) = RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
-            rm.get_mut(name).map(|(rh, _)| rh)
+        if let Some(rh) = Ref::filter_map(self.routine_map.borrow(), |rm| {
+            rm.get(name).map(|(rh, _)| rh)
         })
         .ok()
         {
             Ok((&mut self.b, rh))
+        } else {
+            Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
+        }
+    }
+
+    fn rh2_mut_helper(
+        &mut self,
+        name: &str,
+        name2: &str,
+    ) -> Result<
+        (
+            &mut Builder,
+            Ref<RefCell<RoutineHandler<Label>>>,
+            Ref<RefCell<RoutineHandler<Label>>>,
+        ),
+        HandlerBuilderError<
+            RoutineHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        if let Some(rh) = Ref::filter_map(self.routine_map.borrow(), |rm| {
+            rm.get(name).map(|(rh, _)| rh)
+        })
+        .ok()
+        {
+            if let Some(rh2) = Ref::filter_map(self.routine_map.borrow(), |rm| {
+                rm.get(name2).map(|(rh, _)| rh)
+            })
+            .ok()
+            {
+                Ok((&mut self.b, rh, rh2))
+            } else {
+                Err(HandlerBuilderError::RoutineNotFound(name2.to_string()))
+            }
         } else {
             Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
         }
@@ -361,8 +373,12 @@ where
             >,
         >,
     > {
-        let (b, mut rh) = self.rh_mut_helper(name)?;
-        Ok(try_routine_call_01(rh.deref_mut(), b, func)?)
+        let (b, rh) = self.rh_mut_helper(name)?;
+        Ok(try_routine_call_01(
+            rh.deref().borrow_mut().deref_mut(),
+            b,
+            func,
+        )?)
     }
 
     pub fn try_call(
@@ -379,8 +395,13 @@ where
             >,
         >,
     > {
-        let (b, mut rh) = self.rh_mut_helper(name)?;
-        Ok(try_routine_call(rh.deref_mut(), b, func_fr0, func_fr1)?)
+        let (b, rh) = self.rh_mut_helper(name)?;
+        Ok(try_routine_call(
+            rh.deref().borrow_mut().deref_mut(),
+            b,
+            func_fr0,
+            func_fr1,
+        )?)
     }
 
     pub fn try_call_fr0_01<IntoRel>(
@@ -401,8 +422,13 @@ where
         PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, mut rh) = self.rh_mut_helper(name)?;
-        Ok(try_routine_call_fr0_01(rh.deref_mut(), b, func, rel)?)
+        let (b, rh) = self.rh_mut_helper(name)?;
+        Ok(try_routine_call_fr0_01(
+            rh.deref().borrow_mut().deref_mut(),
+            b,
+            func,
+            rel,
+        )?)
     }
 
     pub fn try_call_fr0<IntoRel>(
@@ -424,9 +450,9 @@ where
         PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, mut rh) = self.rh_mut_helper(name)?;
+        let (b, rh) = self.rh_mut_helper(name)?;
         Ok(try_routine_call_fr0(
-            rh.deref_mut(),
+            rh.deref().borrow_mut().deref_mut(),
             b,
             func_fr0,
             func_fr1,
@@ -452,8 +478,13 @@ where
         PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, mut rh) = self.rh_mut_helper(name)?;
-        Ok(try_routine_call_fr1_01(rh.deref_mut(), b, func, rel)?)
+        let (b, rh) = self.rh_mut_helper(name)?;
+        Ok(try_routine_call_fr1_01(
+            rh.deref().borrow_mut().deref_mut(),
+            b,
+            func,
+            rel,
+        )?)
     }
 
     pub fn try_call_fr1<IntoRel>(
@@ -475,13 +506,61 @@ where
         PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, mut rh) = self.rh_mut_helper(name)?;
+        let (b, rh) = self.rh_mut_helper(name)?;
         Ok(try_routine_call_fr1(
-            rh.deref_mut(),
+            rh.deref().borrow_mut().deref_mut(),
             b,
             func_fr0,
             func_fr1,
             rel,
+        )?)
+    }
+
+    pub fn try_call_2_01(
+        &mut self,
+        name: &str,
+        name2: &str,
+        func: MinInfFunc,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            RoutineHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        let (b, rh, rh2) = self.rh2_mut_helper(name, name2)?;
+        Ok(try_routine_call_2_01(
+            rh.deref().borrow_mut().deref_mut(),
+            rh2.deref().borrow_mut().deref_mut(),
+            b,
+            func,
+        )?)
+    }
+
+    pub fn try_call_2(
+        &mut self,
+        name: &str,
+        name2: &str,
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            RoutineHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        let (b, rh, rh2) = self.rh2_mut_helper(name, name2)?;
+        Ok(try_routine_call_2(
+            rh.deref().borrow_mut().deref_mut(),
+            rh2.deref().borrow_mut().deref_mut(),
+            b,
+            func_fr0,
+            func_fr1,
         )?)
     }
 
@@ -606,6 +685,14 @@ where
         self.try_call_fr1(name, func_fr0, func_fr1, rel).unwrap();
     }
 
+    pub fn call_2_01(&mut self, name: &str, name2: &str, func: MinInfFunc) {
+        self.try_call_2_01(name, name2, func).unwrap()
+    }
+
+    pub fn call_2(&mut self, name: &str, name2: &str, func_fr0: MinInfFunc, func_fr1: MinInfFunc) {
+        self.try_call_2(name, name2, func_fr0, func_fr1).unwrap()
+    }
+
     pub fn skip_ret(&mut self, temp_buffer: bool) {
         self.try_skip_ret(temp_buffer).unwrap();
     }
@@ -691,6 +778,7 @@ where
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
         let mut rbs = vec![];
         for (_, (rh, rb)) in self.routine_map.take() {
+            let rh = rh.into_inner();
             let name = rh.name().clone().to_string();
             let rbits = if rh.temp_buffer() {
                 self.tb_return_bits
