@@ -556,7 +556,7 @@ pub fn mi_simple_hbuilder_new_1(return_bits: Option<usize>) -> MISimpleHBuilder 
 }
 
 pub type MIStdSVHBuilder = HandlerBuilder<MIStdSVBuilder, String, MinInfBInstrSingleSVInt<String>>;
-pub fn mi_simple_sv_hbuilder_new(
+pub fn mi_std_sv_hbuilder_new(
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
     state_num: usize,
@@ -568,10 +568,7 @@ pub fn mi_simple_sv_hbuilder_new(
     )
 }
 
-pub fn mi_simple_sv_hbuilder_new_1(
-    return_bits: Option<usize>,
-    state_num: usize,
-) -> MIStdSVHBuilder {
+pub fn mi_std_sv_hbuilder_new_1(return_bits: Option<usize>, state_num: usize) -> MIStdSVHBuilder {
     MIStdSVHBuilder::new_1(
         MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
         return_bits,
