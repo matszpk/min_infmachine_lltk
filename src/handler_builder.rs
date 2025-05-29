@@ -7,9 +7,6 @@ use std::collections::BTreeMap;
 use std::ops::DerefMut;
 use std::rc::Rc;
 
-// TODO: Add call_2
-// Add Default impl.
-
 // CE - call error type
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum HandlerBuilderError<CE> {
@@ -36,6 +33,17 @@ pub enum HandlerBuilderSkipError<BAE> {
     NoReturnBitsSet,
     #[error("HandlerBuilder: BuilderError {0}")]
     BuilderError(#[from] BAE),
+}
+
+impl<Builder: Default, Label, Instr, PutInstr> Default
+    for HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    MinInfRel<Label>: From<Label>,
+{
+    fn default() -> Self {
+        Self::new(Builder::default(), None, None)
+    }
 }
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
@@ -93,7 +101,7 @@ where
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
     // return value: reference to new routine builder and return label
-    pub fn try_add_routine(
+    pub fn try_add_routine_x(
         &mut self,
         name: &str,
         temp_buffer: bool,
@@ -121,16 +129,16 @@ where
         Ok((newrb, ret_label))
     }
 
-    pub fn add_routine(
+    pub fn add_routine_x(
         &mut self,
         name: &str,
         temp_buffer: bool,
         rb: Builder,
     ) -> (RefMut<Self>, Label) {
-        self.try_add_routine(name, temp_buffer, rb).unwrap()
+        self.try_add_routine_x(name, temp_buffer, rb).unwrap()
     }
 
-    pub fn try_add_routine_l<L: Clone>(
+    pub fn try_add_routine_x_l<L: Clone>(
         &mut self,
         name: L,
         temp_buffer: bool,
@@ -162,7 +170,7 @@ where
         Ok((newrb, ret_label))
     }
 
-    pub fn add_routine_l<L: Clone>(
+    pub fn add_routine_x_l<L: Clone>(
         &mut self,
         name: L,
         temp_buffer: bool,
@@ -171,10 +179,10 @@ where
     where
         Label: From<L>,
     {
-        self.try_add_routine_l(name, temp_buffer, rb).unwrap()
+        self.try_add_routine_x_l(name, temp_buffer, rb).unwrap()
     }
 
-    pub fn try_add_routine_ll(
+    pub fn try_add_routine_x_ll(
         &mut self,
         name: Label,
         temp_buffer: bool,
@@ -203,17 +211,77 @@ where
         Ok((newrb, ret_label))
     }
 
-    pub fn add_routine_ll(
+    pub fn add_routine_x_ll(
         &mut self,
         name: Label,
         temp_buffer: bool,
         rb: Builder,
     ) -> (RefMut<Self>, Label) {
-        self.try_add_routine_ll(name, temp_buffer, rb).unwrap()
+        self.try_add_routine_x_ll(name, temp_buffer, rb).unwrap()
     }
 
     pub fn has_routine(&self, name: &str) -> bool {
         self.routine_map.borrow().contains_key(name)
+    }
+}
+
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    MinInfRel<Label>: From<Label>,
+    Builder: Default + MinInfLabelTrait<Label>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+{
+    // return value: reference to new routine builder and return label
+    pub fn try_add_routine(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+    ) -> Result<
+        (RefMut<Self>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    > {
+        self.try_add_routine_x(name, temp_buffer, Builder::default())
+    }
+
+    pub fn add_routine(&mut self, name: &str, temp_buffer: bool) -> (RefMut<Self>, Label) {
+        self.add_routine_x(name, temp_buffer, Builder::default())
+    }
+
+    pub fn try_add_routine_l<L: Clone>(
+        &mut self,
+        name: L,
+        temp_buffer: bool,
+    ) -> Result<
+        (RefMut<Self>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    >
+    where
+        Label: From<L>,
+    {
+        self.try_add_routine_x_l(name, temp_buffer, Builder::default())
+    }
+
+    pub fn add_routine_l<L: Clone>(&mut self, name: L, temp_buffer: bool) -> (RefMut<Self>, Label)
+    where
+        Label: From<L>,
+    {
+        self.add_routine_x_l(name, temp_buffer, Builder::default())
+    }
+
+    pub fn try_add_routine_ll(
+        &mut self,
+        name: Label,
+        temp_buffer: bool,
+    ) -> Result<
+        (RefMut<Self>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    > {
+        self.try_add_routine_x_ll(name, temp_buffer, Builder::default())
+    }
+
+    pub fn add_routine_ll(&mut self, name: Label, temp_buffer: bool) -> (RefMut<Self>, Label) {
+        self.add_routine_x_ll(name, temp_buffer, Builder::default())
     }
 }
 

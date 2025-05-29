@@ -4,8 +4,6 @@ use std::hash::Hash;
 
 use super::*;
 
-// Add Default impl.
-
 //
 
 pub trait LabelJoin<Rhs: ?Sized = Self> {
@@ -476,6 +474,12 @@ where
 pub struct MinInfBuilder<Label, Instr> {
     code: Vec<Instr>,
     label_map: BTreeMap<Label, usize>,
+}
+
+impl<Label, Instr> Default for MinInfBuilder<Label, Instr> {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl<Label, Instr> MinInfBuilder<Label, Instr> {
@@ -1878,6 +1882,12 @@ where
 pub struct MinInfWithStateVar<Builder> {
     builder: Builder,
     state_num: usize,
+}
+
+impl<Builder: Default> Default for MinInfWithStateVar<Builder> {
+    fn default() -> Self {
+        Self::new(Builder::default(), 1)
+    }
 }
 
 impl<Builder> MinInfWithStateVar<Builder> {

@@ -6,14 +6,14 @@ use min_infmachine_lltk::*;
 fn test_handler_builder_1() {
     let mut builder = mi_simple_hbuilder_new_1(Some(1));
     {
-        let (mut func1b, ret) = builder.add_routine("func1", false, MinInfBuilder::new());
+        let (mut func1b, ret) = builder.add_routine("func1", false);
         func1b.i(MINF_MR);
         func1b.i(MINF_TBRF);
         func1b.i(MINF_TBB);
         func1b.i((MINF_TBRW1, MINF_TBRW0, ret));
     }
     {
-        let (mut func2b, ret) = builder.add_routine("func2", true, MinInfBuilder::new());
+        let (mut func2b, ret) = builder.add_routine("func2", true);
         func2b.i(MINF_MRW0);
         func2b.i(MINF_MAB);
         func2b.i((MINF_MARW0, MINF_MARW1));
@@ -88,14 +88,14 @@ fn test_handler_builder_1() {
 fn test_handler_builder_sv_1() {
     let mut builder = mi_std_sv_hbuilder_new_1(Some(1), 1);
     {
-        let (mut func1b, ret) = builder.add_routine("func1", false, mi_std_sv_builder_new(1));
+        let (mut func1b, ret) = builder.add_routine("func1", false);
         func1b.i(MINF_MR);
         func1b.i(MINF_TBRF);
         func1b.i(MINF_TBB);
         func1b.i((MINF_TBRW1, MINF_TBRW0, ret));
     }
     {
-        let (mut func2b, ret) = builder.add_routine("func2", true, mi_std_sv_builder_new(1));
+        let (mut func2b, ret) = builder.add_routine("func2", true);
         func2b.i(MINF_MRW0);
         func2b.i(MINF_MAB);
         func2b.i((MINF_MARW0, MINF_MARW1));
