@@ -89,31 +89,41 @@ where
     Builder: MinInfLabelTrait<Label>,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
+    // return value: reference to new routine builder and return label
     pub fn try_add_routine(
         &mut self,
         name: &str,
         temp_buffer: bool,
         rb: Builder,
-    ) -> Result<RefMut<Self>, HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>
-    {
-        {
+    ) -> Result<
+        (RefMut<Self>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    > {
+        let ret_label = {
             let mut rm = self.routine_map.borrow_mut();
             if rm.contains_key(name) {
                 return Err(HandlerBuilderError::RoutineAlreadyExists(name.to_string()));
             }
             let rh = RoutineHandler::new(name, temp_buffer, true);
+            let ret_label = rh.jump_to_return();
             rm.insert(name.to_string(), (rh, self.new_with_routine_map(rb)));
-        }
+            ret_label
+        };
         let mut newrb = RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
             rm.get_mut(name).map(|(_, nrb)| nrb)
         })
         .map_err(|_| ())
         .unwrap();
         newrb.try_add_label(name.to_string())?;
-        Ok(newrb)
+        Ok((newrb, ret_label))
     }
 
-    pub fn add_routine(&mut self, name: &str, temp_buffer: bool, rb: Builder) -> RefMut<Self> {
+    pub fn add_routine(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+        rb: Builder,
+    ) -> (RefMut<Self>, Label) {
         self.try_add_routine(name, temp_buffer, rb).unwrap()
     }
 
@@ -122,26 +132,31 @@ where
         name: L,
         temp_buffer: bool,
         rb: Builder,
-    ) -> Result<RefMut<Self>, HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>
+    ) -> Result<
+        (RefMut<Self>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    >
     where
         Label: From<L>,
     {
         let name_s = Label::from(name.clone()).to_string();
-        {
+        let ret_label = {
             let mut rm = self.routine_map.borrow_mut();
             if rm.contains_key(&name_s) {
                 return Err(HandlerBuilderError::RoutineAlreadyExists(name_s.clone()));
             }
             let rh = RoutineHandler::new_l(name, temp_buffer, true);
+            let ret_label = rh.jump_to_return();
             rm.insert(name_s.clone(), (rh, self.new_with_routine_map(rb)));
-        }
+            ret_label
+        };
         let mut newrb = RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
             rm.get_mut(&name_s).map(|(_, nrb)| nrb)
         })
         .map_err(|_| ())
         .unwrap();
         newrb.try_add_label(name_s)?;
-        Ok(newrb)
+        Ok((newrb, ret_label))
     }
 
     pub fn add_routine_l<L: Clone>(
@@ -149,7 +164,7 @@ where
         name: L,
         temp_buffer: bool,
         rb: Builder,
-    ) -> RefMut<Self>
+    ) -> (RefMut<Self>, Label)
     where
         Label: From<L>,
     {
@@ -161,27 +176,36 @@ where
         name: Label,
         temp_buffer: bool,
         rb: Builder,
-    ) -> Result<RefMut<Self>, HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>
-    {
+    ) -> Result<
+        (RefMut<Self>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    > {
         let name_s = name.clone().to_string();
-        {
+        let ret_label = {
             let mut rm = self.routine_map.borrow_mut();
             if rm.contains_key(&name_s) {
                 return Err(HandlerBuilderError::RoutineAlreadyExists(name_s.clone()));
             }
             let rh = RoutineHandler::new_l(name, temp_buffer, true);
+            let ret_label = rh.jump_to_return();
             rm.insert(name_s.clone(), (rh, self.new_with_routine_map(rb)));
-        }
+            ret_label
+        };
         let mut newrb = RefMut::filter_map(self.routine_map.borrow_mut(), |rm| {
             rm.get_mut(&name_s).map(|(_, nrb)| nrb)
         })
         .map_err(|_| ())
         .unwrap();
         newrb.try_add_label(name_s)?;
-        Ok(newrb)
+        Ok((newrb, ret_label))
     }
 
-    pub fn add_routine_ll(&mut self, name: Label, temp_buffer: bool, rb: Builder) -> RefMut<Self> {
+    pub fn add_routine_ll(
+        &mut self,
+        name: Label,
+        temp_buffer: bool,
+        rb: Builder,
+    ) -> (RefMut<Self>, Label) {
         self.try_add_routine_ll(name, temp_buffer, rb).unwrap()
     }
 
