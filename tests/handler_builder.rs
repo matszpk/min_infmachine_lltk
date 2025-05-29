@@ -5,21 +5,21 @@ use min_infmachine_lltk::*;
 
 #[test]
 fn test_handler_builder_1() {
-    let mut func1b = MinInfBuilder::new();
-    func1b.l("func1");
-    func1b.i(MINF_MR);
-    func1b.i(MINF_TBRF);
-    func1b.i(MINF_TBB);
-    func1b.i((MINF_TBRW1, MINF_TBRW0, jump_to_return("func1")));
-    let mut func2b = MinInfBuilder::new();
-    func2b.l("func2");
-    func2b.i(MINF_MRW0);
-    func2b.i(MINF_MAB);
-    func2b.i((MINF_MARW0, MINF_MARW1));
-    func2b.i((MINF_MR, jump_to_return("func2")));
     let mut builder = mi_simple_hbuilder_new_1(Some(1));
-    builder.add_routine("func1", false, func1b);
-    builder.add_routine("func2", true, func2b);
+    {
+        let mut func1b = builder.add_routine("func1", false, MinInfBuilder::new());
+        func1b.i(MINF_MR);
+        func1b.i(MINF_TBRF);
+        func1b.i(MINF_TBB);
+        func1b.i((MINF_TBRW1, MINF_TBRW0, jump_to_return("func1")));
+    }
+    {
+        let mut func2b = builder.add_routine("func2", true, MinInfBuilder::new());
+        func2b.i(MINF_MRW0);
+        func2b.i(MINF_MAB);
+        func2b.i((MINF_MARW0, MINF_MARW1));
+        func2b.i((MINF_MR, jump_to_return("func2")));
+    }
     builder.i(MINF_MRW0);
     builder.call_01("func1", MINF_MR);
     builder.i(MINF_TBR);
@@ -87,21 +87,21 @@ fn test_handler_builder_1() {
 
 #[test]
 fn test_handler_builder_sv_1() {
-    let mut func1b = mi_std_sv_builder_new(1);
-    func1b.l("func1");
-    func1b.i(MINF_MR);
-    func1b.i(MINF_TBRF);
-    func1b.i(MINF_TBB);
-    func1b.i((MINF_TBRW1, MINF_TBRW0, jump_to_return("func1")));
-    let mut func2b = mi_std_sv_builder_new(1);
-    func2b.l("func2");
-    func2b.i(MINF_MRW0);
-    func2b.i(MINF_MAB);
-    func2b.i((MINF_MARW0, MINF_MARW1));
-    func2b.i((MINF_MR, jump_to_return("func2")));
     let mut builder = mi_std_sv_hbuilder_new_1(Some(1), 1);
-    builder.add_routine("func1", false, func1b);
-    builder.add_routine("func2", true, func2b);
+    {
+        let mut func1b = builder.add_routine("func1", false, mi_std_sv_builder_new(1));
+        func1b.i(MINF_MR);
+        func1b.i(MINF_TBRF);
+        func1b.i(MINF_TBB);
+        func1b.i((MINF_TBRW1, MINF_TBRW0, jump_to_return("func1")));
+    }
+    {
+        let mut func2b = builder.add_routine("func2", true, mi_std_sv_builder_new(1));
+        func2b.i(MINF_MRW0);
+        func2b.i(MINF_MAB);
+        func2b.i((MINF_MARW0, MINF_MARW1));
+        func2b.i((MINF_MR, jump_to_return("func2")));
+    }
     builder.i(MINF_MRW0);
     builder.call_01("func1", MINF_MR);
     builder.i(MINF_TBR);
