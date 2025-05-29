@@ -496,6 +496,10 @@ where
     }
 }
 
+pub fn jump_to_return(name: &str) -> String {
+    format!("{}_return", name).into()
+}
+
 pub fn try_routine_call_01<Builder, Label, Instr>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
