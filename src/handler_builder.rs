@@ -7,9 +7,6 @@ use std::collections::BTreeMap;
 use std::ops::DerefMut;
 use std::rc::Rc;
 
-// TODO: Add ability to call to other builders - routine builders.
-// TODO: Add recursion - call same routine.
-
 // CE - call error type
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum HandlerBuilderError<CE> {
