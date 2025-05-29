@@ -2076,3 +2076,6 @@ where
 pub type MISimpleBuilder = MinInfBuilder<String, MinInfBuildInstr<String>>;
 pub type MIStdSVRootBuilder = MinInfBuilder<String, MinInfBInstrSingleSVInt<String>>;
 pub type MIStdSVBuilder = MinInfWithStateVar<MIStdSVRootBuilder>;
+pub fn mi_std_sv_builder_new(state_num: usize) -> MIStdSVBuilder {
+    MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num)
+}

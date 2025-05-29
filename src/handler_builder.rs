@@ -46,6 +46,16 @@ where
         }
     }
 
+    pub fn new_1(b: Builder, return_bits: Option<usize>) -> Self {
+        Self {
+            b,
+            routine_map: BTreeMap::new(),
+            ma_return_bits: return_bits,
+            tb_return_bits: return_bits,
+            _phi: std::marker::PhantomData,
+        }
+    }
+
     pub fn ma_return_bits(&self) -> Option<usize> {
         self.ma_return_bits
     }
@@ -513,4 +523,42 @@ where
     fn switch(&mut self, state_num: usize) -> usize {
         self.b.switch(state_num)
     }
+}
+
+pub type MISimpleHBuilder = HandlerBuilder<
+    MinInfBuilder<String, MinInfBuildInstr<String>>,
+    String,
+    MinInfBuildInstr<String>,
+>;
+pub fn mi_simple_hbuilder_new(
+    ma_return_bits: Option<usize>,
+    tb_return_bits: Option<usize>,
+) -> MISimpleHBuilder {
+    MISimpleHBuilder::new(MinInfBuilder::new(), ma_return_bits, tb_return_bits)
+}
+pub fn mi_simple_hbuilder_new_1(return_bits: Option<usize>) -> MISimpleHBuilder {
+    MISimpleHBuilder::new_1(MinInfBuilder::new(), return_bits)
+}
+
+pub type MIStdSVHBuilder = HandlerBuilder<MIStdSVBuilder, String, MinInfBInstrSingleSVInt<String>>;
+pub fn mi_simple_sv_hbuilder_new(
+    ma_return_bits: Option<usize>,
+    tb_return_bits: Option<usize>,
+    state_num: usize,
+) -> MIStdSVHBuilder {
+    MIStdSVHBuilder::new(
+        MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
+        ma_return_bits,
+        tb_return_bits,
+    )
+}
+
+pub fn mi_simple_sv_hbuilder_new_1(
+    return_bits: Option<usize>,
+    state_num: usize,
+) -> MIStdSVHBuilder {
+    MIStdSVHBuilder::new_1(
+        MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
+        return_bits,
+    )
 }
