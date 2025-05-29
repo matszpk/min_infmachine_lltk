@@ -5,6 +5,7 @@ use crate::*;
 use std::collections::BTreeMap;
 
 // TODO: Add ability to call to other builders - routine builders.
+// TODO: Add recursion - call same routine.
 
 // CE - call error type
 #[derive(Clone, Debug, thiserror::Error)]
