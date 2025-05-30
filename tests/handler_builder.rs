@@ -384,6 +384,108 @@ fn test_handler_builder_skip_ret() {
 }
 
 #[test]
+fn test_handler_builder_indjump() {
+    let mut builder = mi_simple_hbuilder_new(Some(3), Some(5));
+    builder.i(MINF_MRW0);
+    builder.add_indjump(
+        "indjump0",
+        [
+            "jump0".to_string(),
+            "jump1".to_string(),
+            "jump2".to_string(),
+            "jump3".to_string(),
+        ],
+        false,
+        false,
+    );
+    builder.add_indjump_l(
+        "indjump1",
+        [
+            "jump0".to_string(),
+            "jump1".to_string(),
+            "jump2".to_string(),
+            "jump3".to_string(),
+        ],
+        false,
+        false,
+    );
+    builder.add_indjump_ll("indjump2", ["jump0", "jump2", "jump3"], true, false);
+    builder.i((MINF_MR, builder.indjump("indjump0")));
+    builder.i((MINF_MAR, builder.indjump("indjump1")));
+    builder.i((MINF_MRW0, builder.indjump("indjump2")));
+    builder.l("jump0");
+    builder.i(MINF_TBRF);
+    builder.i(MINF_STOP);
+    builder.l("jump1");
+    builder.i(MINF_MARW0);
+    builder.i(MINF_STOP);
+    builder.l("jump2");
+    builder.i(MINF_TBRW1);
+    builder.i(MINF_STOP);
+    builder.l("jump3");
+    builder.i(MINF_MRW0);
+    builder.i(MINF_STOP);
+    assert_eq!(
+        (
+            vec![
+                MinInfInstr::new(MINF_MRW0, MINF_MRW0, 1, 1),
+                (MINF_MR, MINF_MR, 12, 12).into(),
+                (MINF_MAR, MINF_MAR, 19, 19).into(),
+                (MINF_MRW0, MINF_MRW0, 26, 26).into(),
+                (MINF_TBRF, MINF_TBRF, 5, 5).into(),
+                (MINF_STOP, MINF_STOP, 6, 6).into(),
+                (MINF_MARW0, MINF_MARW0, 7, 7).into(),
+                (MINF_STOP, MINF_STOP, 8, 8).into(),
+                (MINF_TBRW1, MINF_TBRW1, 9, 9).into(),
+                (MINF_STOP, MINF_STOP, 10, 10).into(),
+                (MINF_MRW0, MINF_MRW0, 11, 11).into(),
+                (MINF_STOP, MINF_STOP, 12, 12).into(),
+                (MINF_MAB, MINF_MAB, 13, 13).into(),
+                (MINF_MARW0, MINF_MARW0, 14, 14).into(),
+                (MINF_MAB, MINF_MAB, 15, 17).into(),
+                (MINF_MARW0, MINF_MARW0, 16, 16).into(),
+                (MINF_MR, MINF_MR, 4, 6).into(),
+                (MINF_MARW0, MINF_MARW0, 18, 18).into(),
+                (MINF_MR, MINF_MR, 8, 10).into(),
+                (MINF_MAB, MINF_MAB, 20, 20).into(),
+                (MINF_MARW0, MINF_MARW0, 21, 21).into(),
+                (MINF_MAB, MINF_MAB, 22, 24).into(),
+                (MINF_MARW0, MINF_MARW0, 23, 23).into(),
+                (MINF_MR, MINF_MR, 4, 6).into(),
+                (MINF_MARW0, MINF_MARW0, 25, 25).into(),
+                (MINF_MR, MINF_MR, 8, 10).into(),
+                (MINF_TBB, MINF_TBB, 27, 27).into(),
+                (MINF_TBRW0, MINF_TBRW0, 28, 28).into(),
+                (MINF_TBB, MINF_TBB, 29, 31).into(),
+                (MINF_TBRW0, MINF_TBRW0, 30, 30).into(),
+                (MINF_MR, MINF_MR, 4, 8).into(),
+                (MINF_TBRW0, MINF_TBRW0, 32, 32).into(),
+                (MINF_MR, MINF_MR, 10, 10).into(),
+            ],
+            vec![
+                ("indjump0_indjump".to_string(), 12),
+                ("indjump0_indjump_id_0_0".to_string(), 13),
+                ("indjump0_indjump_id_1_0".to_string(), 15),
+                ("indjump0_indjump_id_1_1".to_string(), 17),
+                ("indjump1_indjump".to_string(), 19),
+                ("indjump1_indjump_id_0_0".to_string(), 20),
+                ("indjump1_indjump_id_1_0".to_string(), 22),
+                ("indjump1_indjump_id_1_1".to_string(), 24),
+                ("indjump2_indjump".to_string(), 26),
+                ("indjump2_indjump_id_0_0".to_string(), 27),
+                ("indjump2_indjump_id_1_0".to_string(), 29),
+                ("indjump2_indjump_id_1_1".to_string(), 31),
+                ("jump0".to_string(), 4),
+                ("jump1".to_string(), 6),
+                ("jump2".to_string(), 8),
+                ("jump3".to_string(), 10),
+            ]
+        ),
+        builder.to_code()
+    );
+}
+
+#[test]
 fn test_handler_builder_sv_1() {
     let mut builder = mi_std_sv_hbuilder_new_1(Some(1), 1);
     {

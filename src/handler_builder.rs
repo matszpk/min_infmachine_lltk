@@ -211,6 +211,9 @@ where
             Err(HandlerBuilderError::IndJumpNotFound(name.to_string()))
         }
     }
+    pub fn indjump(&self, name: &str) -> Label {
+        self.try_indjump(name).unwrap()
+    }
 }
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
@@ -933,7 +936,8 @@ where
             rbs.push((name, rb));
         }
         for (_, indjump) in self.indjump_map.take() {
-            indjump.try_install(None, &mut self.b)
+            indjump
+                .try_install(None, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::IndJumpHandler(e))?;
         }
         for (name, rb) in rbs {
