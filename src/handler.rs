@@ -1488,7 +1488,7 @@ enum ChunkJump<Label> {
 
 impl<Label> LongDataHandler<Label>
 where
-    Label: Clone + std::fmt::Display + From<String> + PartialEq + Eq + std::hash::Hash,
+    Label: Clone + std::fmt::Display + From<String>,
     MinInfRel<Label>: From<Label>,
 {
     // Chunk scheme:

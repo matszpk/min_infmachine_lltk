@@ -18,6 +18,12 @@ pub enum HandlerBuilderError<CE> {
     IndJumpAlreadyExists(String),
     #[error("BuilderHandler: IndirectJump {0} not found")]
     IndJumpNotFound(String),
+    #[error("BuilderHandler: LongDataHandler {0} already exists")]
+    LongDataHandlerAlreadyExists(String),
+    #[error("BuilderHandler: LongDataHandler {0} not found")]
+    LongDataHandlerNotFound(String),
+    #[error("BuilderHandler: LongDataError: {0}")]
+    LongDataError(LongDataSetError),
     #[error("BuilderHandler: Internal: {0}")]
     Internal(#[from] CE),
 }
@@ -29,6 +35,7 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     tb_return_bits: Option<usize>,
     // indjump_map - map of indirect jumps
     indjump_map: Rc<RefCell<BTreeMap<String, IndirectJumpHandler<Label>>>>,
+    longdata_handler_map: Rc<RefCell<BTreeMap<String, LongDataHandler<Label>>>>,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
@@ -64,6 +71,7 @@ where
             ma_return_bits,
             tb_return_bits,
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
+            longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -76,6 +84,7 @@ where
             ma_return_bits: return_bits,
             tb_return_bits: return_bits,
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
+            longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -88,6 +97,7 @@ where
             ma_return_bits: self.ma_return_bits,
             tb_return_bits: self.tb_return_bits,
             indjump_map: self.indjump_map.clone(),
+            longdata_handler_map: self.longdata_handler_map.clone(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -109,7 +119,11 @@ where
     pub fn indjump_map(&self) -> Ref<BTreeMap<String, IndirectJumpHandler<Label>>> {
         self.indjump_map.borrow()
     }
+    pub fn longdata_handler_map(&self) -> Ref<BTreeMap<String, LongDataHandler<Label>>> {
+        self.longdata_handler_map.borrow()
+    }
 
+    // indirect jumps
     pub fn try_add_indjump<I: IntoIterator<Item = Label>>(
         &mut self,
         name: &str,
@@ -213,6 +227,56 @@ where
     }
     pub fn indjump(&self, name: &str) -> Label {
         self.try_indjump(name).unwrap()
+    }
+
+    // long data
+    // indirect jumps
+    pub fn try_add_longdata_handler(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+        per_bits: usize,
+    ) -> Result<(), HandlerBuilderError<()>> {
+        let mut longdata_handler_map = self.longdata_handler_map.borrow_mut();
+        if longdata_handler_map.contains_key(name) {
+            return Err(HandlerBuilderError::LongDataHandlerAlreadyExists(
+                name.to_string(),
+            ));
+        }
+        longdata_handler_map.insert(
+            name.to_string(),
+            LongDataHandler::new(name, temp_buffer, per_bits),
+        );
+        Ok(())
+    }
+    pub fn add_longdata_handler(&mut self, name: &str, temp_buffer: bool, per_bits: usize) {
+        self.try_add_longdata_handler(name, temp_buffer, per_bits)
+            .unwrap();
+    }
+
+    pub fn try_add_longdata<L>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        jump: L,
+    ) -> Result<Label, HandlerBuilderError<()>>
+    where
+        Label: From<L>,
+    {
+        if let Some(lh) = self.longdata_handler_map.borrow_mut().get_mut(hname) {
+            lh.try_add_data(data, jump)
+                .map_err(|e| HandlerBuilderError::LongDataError(e))
+        } else {
+            Err(HandlerBuilderError::LongDataHandlerNotFound(
+                hname.to_string(),
+            ))
+        }
+    }
+    pub fn add_longdata<L>(&mut self, hname: &str, data: (&[u8], u8, u8), jump: L) -> Label
+    where
+        Label: From<L>,
+    {
+        self.try_add_longdata(hname, data, jump).unwrap()
     }
 }
 
@@ -883,15 +947,17 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum HandlerBuilderToCodeError<E1, E2, E3, E4> {
+pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5> {
     #[error("ToCode: {0}")]
     ToCode(E1),
     #[error("RH: {0}")]
     RoutineHandler(E2),
     #[error("IndJH: {0}")]
     IndJumpHandler(E3),
+    #[error("LDH: {0}")]
+    LongDataHandler(E4),
     #[error("Join {0}: {1}")]
-    Join(String, E4),
+    Join(String, E5),
 }
 
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
@@ -918,6 +984,10 @@ where
             <Builder as MinInfLabelTrait<Label>>::Error,
             <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
         >,
+        LongDataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+        >,
         <Builder as MinInfJoinTrait>::Error,
     >;
 
@@ -939,6 +1009,11 @@ where
             indjump
                 .try_install(None, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::IndJumpHandler(e))?;
+        }
+        for (_, longdata_handler) in self.longdata_handler_map.take() {
+            longdata_handler
+                .try_install(&mut self.b)
+                .map_err(|e| HandlerBuilderToCodeError::LongDataHandler(e))?;
         }
         for (name, rb) in rbs {
             self.b
