@@ -14,6 +14,10 @@ pub enum HandlerBuilderError<CE> {
     RoutineAlreadyExists(String),
     #[error("BuilderHandler: Routine {0} not found")]
     RoutineNotFound(String),
+    #[error("BuilderHandler: IndirectJump {0} already exists")]
+    IndJumpAlreadyExists(String),
+    #[error("BuilderHandler: IndirectJump {0} not found")]
+    IndJumpNotFound(String),
     #[error("BuilderHandler: Internal: {0}")]
     Internal(#[from] CE),
 }
@@ -23,6 +27,8 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     routine_map: Rc<RefCell<BTreeMap<String, (RefCell<RoutineHandler<Label>>, RefCell<Self>)>>>,
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
+    // indjump_map - map of indirect jumps
+    indjump_map: Rc<RefCell<BTreeMap<String, IndirectJumpHandler<Label>>>>,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
@@ -57,6 +63,7 @@ where
             routine_map: Rc::new(RefCell::new(BTreeMap::new())),
             ma_return_bits,
             tb_return_bits,
+            indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -68,6 +75,7 @@ where
             routine_map: Rc::new(RefCell::new(BTreeMap::new())),
             ma_return_bits: return_bits,
             tb_return_bits: return_bits,
+            indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -79,6 +87,7 @@ where
             routine_map: self.routine_map.clone(),
             ma_return_bits: self.ma_return_bits,
             tb_return_bits: self.tb_return_bits,
+            indjump_map: self.indjump_map.clone(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -96,6 +105,111 @@ where
         &self,
     ) -> Ref<BTreeMap<String, (RefCell<RoutineHandler<Label>>, RefCell<Self>)>> {
         self.routine_map.borrow()
+    }
+    pub fn indjump_map(&self) -> Ref<BTreeMap<String, IndirectJumpHandler<Label>>> {
+        self.indjump_map.borrow()
+    }
+
+    pub fn try_add_indjump<I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Result<(), HandlerBuilderError<()>> {
+        let mut indjump_map = self.indjump_map.borrow_mut();
+        if indjump_map.contains_key(name) {
+            return Err(HandlerBuilderError::IndJumpAlreadyExists(name.to_string()));
+        }
+        indjump_map.insert(
+            name.to_string(),
+            IndirectJumpHandler::new(name, labels, temp_buffer, reuse),
+        );
+        Ok(())
+    }
+    pub fn add_indjump<I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) {
+        self.try_add_indjump(name, labels, temp_buffer, reuse)
+            .unwrap();
+    }
+    pub fn try_add_indjump_l<L: Clone, I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: L,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Result<(), HandlerBuilderError<()>>
+    where
+        Label: Clone + std::fmt::Display + From<L>,
+    {
+        let name_s = Label::from(name.clone()).to_string();
+        let mut indjump_map = self.indjump_map.borrow_mut();
+        if indjump_map.contains_key(&name_s) {
+            return Err(HandlerBuilderError::IndJumpAlreadyExists(name_s));
+        }
+        indjump_map.insert(
+            name_s,
+            IndirectJumpHandler::new_l(name, labels, temp_buffer, reuse),
+        );
+        Ok(())
+    }
+    pub fn add_indjump_l<L: Clone, I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: L,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) where
+        Label: Clone + std::fmt::Display + From<L>,
+    {
+        self.try_add_indjump_l(name, labels, temp_buffer, reuse)
+            .unwrap();
+    }
+    pub fn try_add_indjump_ll<L: Clone, L2, I: IntoIterator<Item = L2>>(
+        &mut self,
+        name: L,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Result<(), HandlerBuilderError<()>>
+    where
+        Label: Clone + std::fmt::Display + From<L> + From<L2>,
+    {
+        let name_s = Label::from(name.clone()).to_string();
+        let mut indjump_map = self.indjump_map.borrow_mut();
+        if indjump_map.contains_key(&name_s) {
+            return Err(HandlerBuilderError::IndJumpAlreadyExists(name_s));
+        }
+        indjump_map.insert(
+            name_s,
+            IndirectJumpHandler::new_ll(name, labels, temp_buffer, reuse),
+        );
+        Ok(())
+    }
+    pub fn add_indjump_ll<L: Clone, L2, I: IntoIterator<Item = L2>>(
+        &mut self,
+        name: L,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) where
+        Label: Clone + std::fmt::Display + From<L> + From<L2>,
+    {
+        self.try_add_indjump_ll(name, labels, temp_buffer, reuse)
+            .unwrap();
+    }
+
+    pub fn try_indjump(&self, name: &str) -> Result<Label, HandlerBuilderError<()>> {
+        if let Some(indjump) = self.indjump_map.borrow().get(name) {
+            Ok(indjump.ind_jump())
+        } else {
+            Err(HandlerBuilderError::IndJumpNotFound(name.to_string()))
+        }
     }
 }
 
