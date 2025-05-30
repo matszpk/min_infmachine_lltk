@@ -2,7 +2,7 @@ use crate::builder::*;
 use crate::handler::*;
 use crate::*;
 
-use std::cell::{Ref, RefCell};
+use std::cell::{Ref, RefCell, RefMut};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
@@ -902,6 +902,312 @@ where
     }
     pub fn back_ret(&mut self, temp_buffer: bool) {
         self.try_back_ret(temp_buffer).unwrap();
+    }
+}
+
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
+    Label: Clone + Debug + std::fmt::Display + From<String>,
+    PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    fn ldh_mut_helper(
+        &mut self,
+        hname: &str,
+    ) -> Result<
+        (&mut Builder, RefMut<LongDataHandler<Label>>),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        if let Some(ldh) = RefMut::filter_map(self.longdata_handler_map.borrow_mut(), |ldhm| {
+            ldhm.get_mut(hname)
+        })
+        .ok()
+        {
+            Ok((&mut self.b, ldh))
+        } else {
+            Err(HandlerBuilderError::LongDataHandlerNotFound(
+                hname.to_string(),
+            ))
+        }
+    }
+
+    pub fn try_ld_call_01(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call_01(b, data, func)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+    pub fn try_ld_call(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call(b, data, func_fr0, func_fr1)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+
+    pub fn try_ld_call_fr0_01<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    >
+    where
+        PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call_fr0_01(b, data, func, rel)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+    pub fn try_ld_call_fr0<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    >
+    where
+        PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call_fr0(b, data, func_fr0, func_fr1, rel)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+
+    pub fn try_ld_call_fr1_01<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    >
+    where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call_fr1_01(b, data, func, rel)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+    pub fn try_ld_call_fr1<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    >
+    where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call_fr1(b, data, func_fr0, func_fr1, rel)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+
+    pub fn try_ld_call_2_01(
+        &mut self,
+        hname: &str,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func: MinInfFunc,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call_2_01(b, data_fr0, data_fr1, func)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+    pub fn try_ld_call_2(
+        &mut self,
+        hname: &str,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            LongDataCallError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        let (b, mut ldh) = self.ldh_mut_helper(hname)?;
+        ldh.try_call_2(b, data_fr0, data_fr1, func_fr0, func_fr1)
+            .map_err(|e| HandlerBuilderError::Internal(e))
+    }
+}
+
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
+    Label: Clone + Debug + std::fmt::Display + From<String>,
+    PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+{
+    pub fn ld_call_01(&mut self, hname: &str, data: (&[u8], u8, u8), func: MinInfFunc) {
+        self.try_ld_call_01(hname, data, func).unwrap();
+    }
+    pub fn ld_call(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) {
+        self.try_ld_call(hname, data, func_fr0, func_fr1).unwrap();
+    }
+
+    pub fn ld_call_fr0_01<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_ld_call_fr0_01(hname, data, func, rel).unwrap();
+    }
+    pub fn ld_call_fr0<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_ld_call_fr0(hname, data, func_fr0, func_fr1, rel)
+            .unwrap();
+    }
+
+    pub fn ld_call_fr1_01<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_ld_call_fr1_01(hname, data, func, rel).unwrap();
+    }
+    pub fn ld_call_fr1<IntoRel>(
+        &mut self,
+        hname: &str,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_ld_call_fr1(hname, data, func_fr0, func_fr1, rel)
+            .unwrap();
+    }
+
+    pub fn ld_call_2_01(
+        &mut self,
+        hname: &str,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func: MinInfFunc,
+    ) {
+        self.try_ld_call_2_01(hname, data_fr0, data_fr1, func)
+            .unwrap();
+    }
+    pub fn ld_call_2(
+        &mut self,
+        hname: &str,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) {
+        self.try_ld_call_2(hname, data_fr0, data_fr1, func_fr0, func_fr1)
+            .unwrap();
     }
 }
 
