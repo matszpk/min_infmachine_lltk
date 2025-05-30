@@ -347,6 +347,43 @@ fn test_handler_builder_2() {
 }
 
 #[test]
+fn test_handler_builder_skip_ret() {
+    let mut builder = mi_simple_hbuilder_new(Some(3), Some(5));
+    builder.i(MINF_MRW0);
+    builder.skip_ret(false);
+    builder.skip_ret(true);
+    builder.back_ret(false);
+    builder.back_ret(true);
+    builder.i(MINF_STOP);
+    assert_eq!(
+        (
+            vec![
+                MinInfInstr::new(MINF_MRW0, MINF_MRW0, 1, 1),
+                (MINF_MARF, MINF_MARF, 2, 2).into(),
+                (MINF_MARF, MINF_MARF, 3, 3).into(),
+                (MINF_MARF, MINF_MARF, 4, 4).into(),
+                (MINF_TBRF, MINF_TBRF, 5, 5).into(),
+                (MINF_TBRF, MINF_TBRF, 6, 6).into(),
+                (MINF_TBRF, MINF_TBRF, 7, 7).into(),
+                (MINF_TBRF, MINF_TBRF, 8, 8).into(),
+                (MINF_TBRF, MINF_TBRF, 9, 9).into(),
+                (MINF_MAB, MINF_MAB, 10, 10).into(),
+                (MINF_MAB, MINF_MAB, 11, 11).into(),
+                (MINF_MAB, MINF_MAB, 12, 12).into(),
+                (MINF_TBB, MINF_TBB, 13, 13).into(),
+                (MINF_TBB, MINF_TBB, 14, 14).into(),
+                (MINF_TBB, MINF_TBB, 15, 15).into(),
+                (MINF_TBB, MINF_TBB, 16, 16).into(),
+                (MINF_TBB, MINF_TBB, 17, 17).into(),
+                (MINF_STOP, MINF_STOP, 0, 0).into(),
+            ],
+            vec![]
+        ),
+        builder.to_code()
+    );
+}
+
+#[test]
 fn test_handler_builder_sv_1() {
     let mut builder = mi_std_sv_hbuilder_new_1(Some(1), 1);
     {
