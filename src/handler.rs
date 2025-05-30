@@ -1439,6 +1439,7 @@ pub struct LongDataHandler<Label> {
     chunks: BTreeMap<(u64, u8), RoutineHandler<Label>>,
     // for last chunk - list of added datas that have that last chunk
     last_chunks: BTreeMap<(u8, u8), Vec<(u64, Label)>>,
+    counter: u128,
 }
 
 impl<Label> LongDataHandler<Label>
@@ -1454,6 +1455,7 @@ where
             per_bits,
             chunks: BTreeMap::new(),
             last_chunks: BTreeMap::new(),
+            counter: 0,
         }
     }
     pub fn new_l<L>(name: L, temp_buffer: bool, per_bits: usize) -> Self
@@ -1468,7 +1470,12 @@ where
             per_bits,
             chunks: BTreeMap::new(),
             last_chunks: BTreeMap::new(),
+            counter: 0,
         }
+    }
+
+    pub fn name(&self) -> &Label {
+        &self.name
     }
 
     pub fn temp_buffer(&self) -> bool {
@@ -1914,5 +1921,350 @@ where
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
         self.try_install(builder).unwrap();
+    }
+}
+
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum LongDataCallError<LAE, BAE> {
+    #[error("Call:LongDataHandler {0}: SetError: {1}")]
+    Set(String, LongDataSetError),
+    #[error("LongDataHandlerError: {0}")]
+    Handler(#[from] LongDataHandlerError<LAE, BAE>),
+}
+
+impl<Label> LongDataHandler<Label>
+where
+    Label: Clone + Debug + std::fmt::Display + From<String> + From<Label>,
+    MinInfRel<Label>: From<Label>,
+{
+    fn next_label(&mut self) -> Label {
+        let old_counter = self.counter;
+        self.counter += 1;
+        format!("{}_next_{}", self.name, old_counter).into()
+    }
+
+    //
+    pub fn try_call_01<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    {
+        self.try_call(builder, data, func, func)
+    }
+
+    pub fn try_call<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    {
+        let nextl = self.next_label();
+        let l = self
+            .try_add_data(data, nextl.clone())
+            .map_err(|e| LongDataCallError::Set(self.name.clone().to_string(), e))?;
+        self.b_instr(builder, (func_fr0, func_fr1, l.clone().into(), l.into()))?;
+        self.b_label(builder, nextl)?;
+        Ok(())
+    }
+
+    pub fn try_call_fr0_01<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_call_fr0(builder, data, func, func, rel)
+    }
+
+    pub fn try_call_fr0<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        let nextl = self.next_label();
+        let l = self
+            .try_add_data(data, nextl.clone())
+            .map_err(|e| LongDataCallError::Set(self.name.clone().to_string(), e))?;
+        self.b_instr(builder, (func_fr0, func_fr1, l.into(), rel.into()))?;
+        self.b_label(builder, nextl)?;
+        Ok(())
+    }
+
+    pub fn try_call_fr1_01<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        self.try_call_fr1(builder, data, func, func, rel)
+    }
+
+    pub fn try_call_fr1<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+    {
+        let nextl = self.next_label();
+        let l = self
+            .try_add_data(data, nextl.clone())
+            .map_err(|e| LongDataCallError::Set(self.name.clone().to_string(), e))?;
+        self.b_instr(builder, (func_fr0, func_fr1, rel.into(), l.into()))?;
+        self.b_label(builder, nextl)?;
+        Ok(())
+    }
+
+    pub fn try_call_2_01<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func: MinInfFunc,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    {
+        self.try_call_2(builder, data_fr0, data_fr1, func, func)
+    }
+
+    pub fn try_call_2<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    {
+        let nextl = self.next_label();
+        let l0 = self
+            .try_add_data(data_fr0, nextl.clone())
+            .map_err(|e| LongDataCallError::Set(self.name.clone().to_string(), e))?;
+        let l1 = self
+            .try_add_data(data_fr1, nextl.clone())
+            .map_err(|e| LongDataCallError::Set(self.name.clone().to_string(), e))?;
+        self.b_instr(builder, (func_fr0, func_fr1, l0.clone().into(), l1.into()))?;
+        self.b_label(builder, nextl)?;
+        Ok(())
+    }
+
+    //
+    pub fn call_01<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_01(builder, data, func).unwrap();
+    }
+
+    pub fn call<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call(builder, data, func_fr0, func_fr1).unwrap();
+    }
+
+    pub fn call_fr0_01<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_fr0_01(builder, data, func, rel).unwrap();
+    }
+
+    pub fn call_fr0<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
+        MinInfRel<Label>: From<IntoRel>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_fr0(builder, data, func_fr0, func_fr1, rel)
+            .unwrap();
+    }
+
+    pub fn call_fr1_01<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_fr1_01(builder, data, func, rel).unwrap();
+    }
+
+    pub fn call_fr1<Builder, Instr, IntoRel>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        rel: IntoRel,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
+        MinInfRel<Label>: From<IntoRel>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_fr1(builder, data, func_fr0, func_fr1, rel)
+            .unwrap();
+    }
+
+    pub fn call_2_01<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func: MinInfFunc,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_2_01(builder, data_fr0, data_fr1, func)
+            .unwrap();
+    }
+
+    pub fn call_2<Builder, Instr>(
+        &mut self,
+        builder: &mut Builder,
+        data_fr0: (&[u8], u8, u8),
+        data_fr1: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_2(builder, data_fr0, data_fr1, func_fr0, func_fr1)
+            .unwrap();
     }
 }
