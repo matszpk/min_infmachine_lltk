@@ -880,13 +880,15 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum HandlerBuilderToCodeError<E1, E2, E3> {
+pub enum HandlerBuilderToCodeError<E1, E2, E3, E4> {
     #[error("ToCode: {0}")]
     ToCode(E1),
     #[error("RH: {0}")]
     RoutineHandler(E2),
+    #[error("IndJH: {0}")]
+    IndJumpHandler(E3),
     #[error("Join {0}: {1}")]
-    Join(String, E3),
+    Join(String, E4),
 }
 
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
@@ -909,6 +911,10 @@ where
             <Builder as MinInfLabelTrait<Label>>::Error,
             <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
         >,
+        IndirectJumpHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+        >,
         <Builder as MinInfJoinTrait>::Error,
     >;
 
@@ -925,6 +931,10 @@ where
             rh.try_install(rbits, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
             rbs.push((name, rb));
+        }
+        for (_, indjump) in self.indjump_map.take() {
+            indjump.try_install(None, &mut self.b)
+                .map_err(|e| HandlerBuilderToCodeError::IndJumpHandler(e))?;
         }
         for (name, rb) in rbs {
             self.b
