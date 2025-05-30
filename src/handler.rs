@@ -1669,7 +1669,11 @@ where
             let v = u64::from_le_bytes(data[0..8].try_into().unwrap());
             let l = self.chunk_label(v, 64);
             // get jump to that chunk routine
-            RoutineHandler::jump_to_first_call(l, 0)
+            if let Some(rh) = self.chunks.get(&(v, 64)) {
+                rh.jump_to_next_call(0)
+            } else {
+                RoutineHandler::jump_to_first_call(l, 0)
+            }
         } else if len != 0 || last_bits != 0 {
             if len != 0 || last_bits >= 4 {
                 // if last chunk with length >= 4 bits.
@@ -1682,7 +1686,11 @@ where
                 );
                 let l = self.chunk_label(v, bits);
                 // get jump to that chunk routine
-                RoutineHandler::jump_to_first_call(l, 0)
+                if let Some(rh) = self.chunks.get(&(v, bits)) {
+                    rh.jump_to_next_call(0)
+                } else {
+                    RoutineHandler::jump_to_first_call(l, 0)
+                }
             } else {
                 // if last_chunk - last chunk is chunk with length < 4 bits.
                 format!(
