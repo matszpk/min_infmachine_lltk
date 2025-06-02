@@ -868,6 +868,92 @@ fn test_handler_builder_longdata_calls() {
 }
 
 #[test]
+fn test_handler_builder_data() {
+    let mut builder = mi_simple_hbuilder_new(Some(3), Some(5));
+    builder.add_data_handler_ll("dh0", 5, 1, "end", true);
+    builder.add_data_handler_ll("dh1", 5, 1, "end2", false);
+    let j0 = builder.put_data("dh0", 17);
+    let j1 = builder.put_data("dh0", 19);
+    let j2 = builder.put_data("dh1", 26);
+    let j3 = builder.put_data("dh1", 21);
+    builder.i((MINF_MR, "t0", "t1"));
+    builder.l("t0");
+    builder.i((MINF_MR, j0, j1));
+    builder.l("t1");
+    builder.i((MINF_MR, j2, j3));
+    builder.l("end");
+    builder.i(MINF_STOP);
+    builder.l("end2");
+    builder.i(MINF_STOP);
+    assert_eq!(
+        (
+            vec![
+                MinInfInstr::new(MINF_MR, MINF_MR, 1, 2),
+                (MINF_MR, MINF_MR, 5, 7).into(),
+                (MINF_MR, MINF_MR, 21, 19).into(),
+                (MINF_STOP, MINF_STOP, 4, 4).into(),
+                (MINF_STOP, MINF_STOP, 5, 5).into(),
+                (MINF_TBRW1, MINF_TBRW1, 6, 6).into(),
+                (MINF_TBRF, MINF_TBRF, 9, 9).into(),
+                (MINF_TBRW1, MINF_TBRW1, 8, 8).into(),
+                (MINF_TBRF, MINF_TBRF, 11, 11).into(),
+                (MINF_TBRW0, MINF_TBRW0, 10, 10).into(),
+                (MINF_TBRF, MINF_TBRF, 13, 13).into(),
+                (MINF_TBRW1, MINF_TBRW1, 12, 12).into(),
+                (MINF_TBRF, MINF_TBRF, 13, 13).into(),
+                (MINF_TBRW0, MINF_TBRW0, 14, 14).into(),
+                (MINF_TBRF, MINF_TBRF, 15, 15).into(),
+                (MINF_TBRW0, MINF_TBRW0, 16, 16).into(),
+                (MINF_TBRF, MINF_TBRF, 17, 17).into(),
+                (MINF_TBRW1, MINF_TBRW1, 18, 18).into(),
+                (MINF_TBRF, MINF_TBRF, 3, 3).into(),
+                (MINF_MARW1, MINF_MARW1, 20, 20).into(),
+                (MINF_MARF, MINF_MARF, 23, 23).into(),
+                (MINF_MARW0, MINF_MARW0, 22, 22).into(),
+                (MINF_MARF, MINF_MARF, 25, 25).into(),
+                (MINF_MARW0, MINF_MARW0, 24, 24).into(),
+                (MINF_MARF, MINF_MARF, 27, 27).into(),
+                (MINF_MARW1, MINF_MARW1, 26, 26).into(),
+                (MINF_MARF, MINF_MARF, 29, 29).into(),
+                (MINF_MARW1, MINF_MARW1, 28, 28).into(),
+                (MINF_MARF, MINF_MARF, 31, 31).into(),
+                (MINF_MARW0, MINF_MARW0, 30, 30).into(),
+                (MINF_MARF, MINF_MARF, 33, 33).into(),
+                (MINF_MARW0, MINF_MARW0, 32, 32).into(),
+                (MINF_MARF, MINF_MARF, 35, 35).into(),
+                (MINF_MARW1, MINF_MARW1, 34, 34).into(),
+                (MINF_MARF, MINF_MARF, 35, 35).into(),
+                (MINF_MARW1, MINF_MARW1, 36, 36).into(),
+                (MINF_MARF, MINF_MARF, 4, 4).into(),
+            ],
+            vec![
+                ("dh0_putdata_1_1".to_string(), 17),
+                ("dh0_putdata_2_10".to_string(), 15),
+                ("dh0_putdata_3_100".to_string(), 13),
+                ("dh0_putdata_4_1000".to_string(), 9),
+                ("dh0_putdata_4_1001".to_string(), 11),
+                ("dh0_putdata_5_10001".to_string(), 5),
+                ("dh0_putdata_5_10011".to_string(), 7),
+                ("dh1_putdata_1_1".to_string(), 35),
+                ("dh1_putdata_2_10".to_string(), 31),
+                ("dh1_putdata_2_11".to_string(), 33),
+                ("dh1_putdata_3_101".to_string(), 27),
+                ("dh1_putdata_3_110".to_string(), 29),
+                ("dh1_putdata_4_1010".to_string(), 23),
+                ("dh1_putdata_4_1101".to_string(), 25),
+                ("dh1_putdata_5_10101".to_string(), 19),
+                ("dh1_putdata_5_11010".to_string(), 21),
+                ("end".to_string(), 3),
+                ("end2".to_string(), 4),
+                ("t0".to_string(), 1),
+                ("t1".to_string(), 2),
+            ]
+        ),
+        builder.to_code()
+    );
+}
+
+#[test]
 fn test_handler_builder_sv_1() {
     let mut builder = mi_std_sv_hbuilder_new_1(Some(1), 1);
     {

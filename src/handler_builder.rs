@@ -406,8 +406,8 @@ where
             Err(HandlerBuilderError::DataHandlerNotFound(name.to_string()))
         }
     }
-    pub fn put_data(&mut self, name: &str, data: usize) {
-        self.try_put_data(name, data).unwrap();
+    pub fn put_data(&mut self, name: &str, data: usize) -> Label {
+        self.try_put_data(name, data).unwrap()
     }
 }
 
