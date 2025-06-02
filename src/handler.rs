@@ -845,7 +845,7 @@ pub fn routine_call_2<Builder, Label, Instr>(
     try_routine_call_2(rh_fr0, rh_fr1, builder, func_fr0, func_fr1).unwrap();
 }
 
-// DataHandler
+// DataHandler - handler that put data make jump to specified place.
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum DataHandlerError<LAE, BAE> {

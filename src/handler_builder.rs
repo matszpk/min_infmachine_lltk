@@ -24,6 +24,10 @@ pub enum HandlerBuilderError<CE> {
     LongDataHandlerNotFound(String),
     #[error("BuilderHandler: LongDataError: {0}")]
     LongDataError(LongDataSetError),
+    #[error("BuilderHandler: DataHandler {0} already exists")]
+    DataHandlerAlreadyExists(String),
+    #[error("BuilderHandler: DataHandler {0} not found")]
+    DataHandlerNotFound(String),
     #[error("BuilderHandler: Internal: {0}")]
     Internal(#[from] CE),
 }
@@ -36,6 +40,7 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     // indjump_map - map of indirect jumps
     indjump_map: Rc<RefCell<BTreeMap<String, IndirectJumpHandler<Label>>>>,
     longdata_handler_map: Rc<RefCell<BTreeMap<String, RefCell<LongDataHandler<Label>>>>>,
+    data_handler_map: Rc<RefCell<BTreeMap<String, DataHandler<Label>>>>,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
@@ -72,6 +77,7 @@ where
             tb_return_bits,
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -85,6 +91,7 @@ where
             tb_return_bits: return_bits,
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -98,6 +105,7 @@ where
             tb_return_bits: self.tb_return_bits,
             indjump_map: self.indjump_map.clone(),
             longdata_handler_map: self.longdata_handler_map.clone(),
+            data_handler_map: self.data_handler_map.clone(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -121,6 +129,9 @@ where
     }
     pub fn longdata_handler_map(&self) -> Ref<BTreeMap<String, RefCell<LongDataHandler<Label>>>> {
         self.longdata_handler_map.borrow()
+    }
+    pub fn data_handler_map(&self) -> Ref<BTreeMap<String, DataHandler<Label>>> {
+        self.data_handler_map.borrow()
     }
 
     // indirect jumps
@@ -230,7 +241,6 @@ where
     }
 
     // long data
-    // indirect jumps
     pub fn try_add_longdata_handler(
         &mut self,
         name: &str,
@@ -278,6 +288,126 @@ where
         Label: From<L>,
     {
         self.try_add_longdata(hname, data, jump).unwrap()
+    }
+
+    // Data handler
+    pub fn try_add_data_handler(
+        &mut self,
+        name: &str,
+        data_bits: usize,
+        per_bits: usize,
+        jump: Label,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderError<()>> {
+        let mut data_handler_map = self.data_handler_map.borrow_mut();
+        if data_handler_map.contains_key(name) {
+            return Err(HandlerBuilderError::DataHandlerAlreadyExists(
+                name.to_string(),
+            ));
+        }
+        data_handler_map.insert(
+            name.to_string(),
+            DataHandler::new(name, data_bits, per_bits, jump, temp_buffer),
+        );
+        Ok(())
+    }
+    pub fn add_data_handler(
+        &mut self,
+        name: &str,
+        data_bits: usize,
+        per_bits: usize,
+        jump: Label,
+        temp_buffer: bool,
+    ) {
+        self.try_add_data_handler(name, data_bits, per_bits, jump, temp_buffer)
+            .unwrap();
+    }
+
+    pub fn try_add_data_handler_l<L: Clone>(
+        &mut self,
+        name: L,
+        data_bits: usize,
+        per_bits: usize,
+        jump: Label,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderError<()>>
+    where
+        Label: From<L>,
+    {
+        let name_s = Label::from(name.clone()).to_string();
+        let mut data_handler_map = self.data_handler_map.borrow_mut();
+        if data_handler_map.contains_key(&name_s) {
+            return Err(HandlerBuilderError::DataHandlerAlreadyExists(name_s));
+        }
+        data_handler_map.insert(
+            name_s,
+            DataHandler::new_l(name, data_bits, per_bits, jump, temp_buffer),
+        );
+        Ok(())
+    }
+    pub fn add_data_handler_l<L: Clone>(
+        &mut self,
+        name: L,
+        data_bits: usize,
+        per_bits: usize,
+        jump: Label,
+        temp_buffer: bool,
+    ) where
+        Label: From<L>,
+    {
+        self.try_add_data_handler_l(name, data_bits, per_bits, jump, temp_buffer)
+            .unwrap();
+    }
+
+    pub fn try_add_data_handler_ll<L: Clone, L2>(
+        &mut self,
+        name: L,
+        data_bits: usize,
+        per_bits: usize,
+        jump: L2,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderError<()>>
+    where
+        Label: From<L> + From<L2>,
+    {
+        let name_s = Label::from(name.clone()).to_string();
+        let mut data_handler_map = self.data_handler_map.borrow_mut();
+        if data_handler_map.contains_key(&name_s) {
+            return Err(HandlerBuilderError::DataHandlerAlreadyExists(name_s));
+        }
+        data_handler_map.insert(
+            name_s,
+            DataHandler::new_ll(name, data_bits, per_bits, jump, temp_buffer),
+        );
+        Ok(())
+    }
+    pub fn add_data_handler_ll<L: Clone, L2>(
+        &mut self,
+        name: L,
+        data_bits: usize,
+        per_bits: usize,
+        jump: L2,
+        temp_buffer: bool,
+    ) where
+        Label: From<L> + From<L2>,
+    {
+        self.try_add_data_handler_ll(name, data_bits, per_bits, jump, temp_buffer)
+            .unwrap();
+    }
+
+    pub fn try_put_data(
+        &mut self,
+        name: &str,
+        data: usize,
+    ) -> Result<Label, HandlerBuilderError<()>> {
+        if let Some(dh) = self.data_handler_map.borrow_mut().get_mut(name) {
+            Ok(dh.put_data(data))
+        } else {
+            Err(HandlerBuilderError::DataHandlerNotFound(name.to_string()))
+        }
+    }
+    pub fn put_data(&mut self, name: &str, data: usize) {
+        self.try_put_data(name, data).unwrap();
     }
 }
 
@@ -1371,7 +1501,7 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5> {
+pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5, E6> {
     #[error("ToCode: {0}")]
     ToCode(E1),
     #[error("RH: {0}")]
@@ -1380,8 +1510,10 @@ pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5> {
     IndJumpHandler(E3),
     #[error("LDH: {0}")]
     LongDataHandler(E4),
+    #[error("DH: {0}")]
+    DataHandler(E5),
     #[error("Join {0}: {1}")]
-    Join(String, E5),
+    Join(String, E6),
 }
 
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
@@ -1412,6 +1544,10 @@ where
             <Builder as MinInfLabelTrait<Label>>::Error,
             <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
         >,
+        DataHandlerError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+        >,
         <Builder as MinInfJoinTrait>::Error,
     >;
 
@@ -1439,6 +1575,11 @@ where
             longdata_handler
                 .try_install(&mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::LongDataHandler(e))?;
+        }
+        for (_, data_handler) in self.data_handler_map.take() {
+            data_handler
+                .try_install(&mut self.b)
+                .map_err(|e| HandlerBuilderToCodeError::DataHandler(e))?;
         }
         for (name, rb) in rbs {
             self.b
