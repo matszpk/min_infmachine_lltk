@@ -240,6 +240,10 @@ where
         self.try_indjump(name).unwrap()
     }
 
+    pub fn has_indjump(&self, name: &str) -> bool {
+        self.indjump_map.borrow().contains_key(name)
+    }
+
     // long data
     pub fn try_add_longdata_handler(
         &mut self,
@@ -288,6 +292,10 @@ where
         Label: From<L>,
     {
         self.try_add_longdata(hname, data, jump).unwrap()
+    }
+
+    pub fn has_longdata_handler(&self, name: &str) -> bool {
+        self.longdata_handler_map.borrow().contains_key(name)
     }
 
     // Data handler
@@ -393,6 +401,10 @@ where
     {
         self.try_add_data_handler_ll(name, data_bits, per_bits, jump, temp_buffer)
             .unwrap();
+    }
+
+    pub fn has_data_handler(&self, name: &str) -> bool {
+        self.data_handler_map.borrow().contains_key(name)
     }
 
     pub fn try_put_data(
