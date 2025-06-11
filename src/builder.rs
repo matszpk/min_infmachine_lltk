@@ -158,6 +158,15 @@ impl From<String> for MinInfRel<String> {
     }
 }
 
+impl From<&String> for MinInfRel<String> {
+    fn from(s: &String) -> Self {
+        MinInfRel {
+            label: Some(s.clone()),
+            offset: 0,
+        }
+    }
+}
+
 impl<Label> From<(Label, isize)> for MinInfRel<Label> {
     fn from(s: (Label, isize)) -> Self {
         MinInfRel {
