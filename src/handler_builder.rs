@@ -134,6 +134,40 @@ where
         self.data_handler_map.borrow()
     }
 
+    pub fn try_routine_handler(
+        &self,
+        name: &str,
+    ) -> Result<Ref<RefCell<RoutineHandler<Label>>>, HandlerBuilderError<()>> {
+        if let Some(rh) = Ref::filter_map(self.routine_map.borrow(), |rm| {
+            rm.get(name).map(|(rh, _)| rh)
+        })
+        .ok()
+        {
+            Ok(rh)
+        } else {
+            Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
+        }
+    }
+    pub fn routine_handler(&self, name: &str) -> Ref<RefCell<RoutineHandler<Label>>> {
+        self.try_routine_handler(name).unwrap()
+    }
+
+    pub fn try_longdata_handler(
+        &self,
+        name: &str,
+    ) -> Result<Ref<RefCell<LongDataHandler<Label>>>, HandlerBuilderError<()>> {
+        if let Some(ldh) =
+            Ref::filter_map(self.longdata_handler_map.borrow(), |ldm| ldm.get(name)).ok()
+        {
+            Ok(ldh)
+        } else {
+            Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
+        }
+    }
+    pub fn longdata_handler(&self, name: &str) -> Ref<RefCell<LongDataHandler<Label>>> {
+        self.try_longdata_handler(name).unwrap()
+    }
+
     // indirect jumps
     pub fn try_add_indjump<I: IntoIterator<Item = Label>>(
         &mut self,
