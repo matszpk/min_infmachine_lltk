@@ -568,6 +568,106 @@ where
         self.try_add_routine_x_ll(name, temp_buffer, rb).unwrap()
     }
 
+    //
+
+    pub fn try_add_routine_x_with_labels<I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+        rb: Builder,
+    ) -> Result<
+        (Ref<RefCell<Self>>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    > {
+        let ret_label = {
+            let mut rm = self.routine_map.borrow_mut();
+            if rm.contains_key(name) {
+                return Err(HandlerBuilderError::RoutineAlreadyExists(name.to_string()));
+            }
+            let rh = RoutineHandler::new_with_labels(name, rlabels, temp_buffer, true);
+            let ret_label = rh.jump_to_return();
+            rm.insert(
+                name.to_string(),
+                (
+                    RefCell::new(rh),
+                    RefCell::new(self.new_with_routine_map(rb)),
+                ),
+            );
+            ret_label
+        };
+        let newrb = Ref::filter_map(self.routine_map.borrow(), |rm| {
+            rm.get(name).map(|(_, nrb)| nrb)
+        })
+        .map_err(|_| ())
+        .unwrap();
+        newrb.borrow_mut().try_add_label(name.to_string())?;
+        Ok((newrb, ret_label))
+    }
+
+    pub fn add_routine_x_with_labels<I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+        rb: Builder,
+    ) -> (Ref<RefCell<Self>>, Label) {
+        self.try_add_routine_x_with_labels(name, rlabels, temp_buffer, rb)
+            .unwrap()
+    }
+
+    pub fn try_add_routine_x_with_labels_l<L, I: IntoIterator<Item = L>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+        rb: Builder,
+    ) -> Result<
+        (Ref<RefCell<Self>>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    >
+    where
+        Label: From<L>,
+    {
+        let ret_label = {
+            let mut rm = self.routine_map.borrow_mut();
+            if rm.contains_key(name) {
+                return Err(HandlerBuilderError::RoutineAlreadyExists(name.to_string()));
+            }
+            let rh = RoutineHandler::new_with_labels_l(name, rlabels, temp_buffer, true);
+            let ret_label = rh.jump_to_return();
+            rm.insert(
+                name.to_string(),
+                (
+                    RefCell::new(rh),
+                    RefCell::new(self.new_with_routine_map(rb)),
+                ),
+            );
+            ret_label
+        };
+        let newrb = Ref::filter_map(self.routine_map.borrow(), |rm| {
+            rm.get(name).map(|(_, nrb)| nrb)
+        })
+        .map_err(|_| ())
+        .unwrap();
+        newrb.borrow_mut().try_add_label(name.to_string())?;
+        Ok((newrb, ret_label))
+    }
+
+    pub fn add_routine_x_with_labels_l<L, I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+        rb: Builder,
+    ) -> (Ref<RefCell<Self>>, Label)
+    where
+        Label: From<L>,
+    {
+        self.try_add_routine_x_with_labels_l(name, rlabels, temp_buffer, rb)
+            .unwrap()
+    }
+
     pub fn has_routine(&self, name: &str) -> bool {
         self.routine_map.borrow().contains_key(name)
     }
@@ -638,6 +738,54 @@ where
         temp_buffer: bool,
     ) -> (Ref<RefCell<Self>>, Label) {
         self.add_routine_x_ll(name, temp_buffer, Builder::default())
+    }
+
+    pub fn try_add_routine_with_labels<I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+    ) -> Result<
+        (Ref<RefCell<Self>>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    > {
+        self.try_add_routine_x_with_labels(name, rlabels, temp_buffer, Builder::default())
+    }
+
+    pub fn add_routine_with_labels<I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+    ) -> (Ref<RefCell<Self>>, Label) {
+        self.add_routine_x_with_labels(name, rlabels, temp_buffer, Builder::default())
+    }
+
+    pub fn try_add_routine_with_labels_l<L, I: IntoIterator<Item = L>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+    ) -> Result<
+        (Ref<RefCell<Self>>, Label),
+        HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
+    >
+    where
+        Label: From<L>,
+    {
+        self.try_add_routine_x_with_labels_l(name, rlabels, temp_buffer, Builder::default())
+    }
+
+    pub fn add_routine_with_labels_l<L, I: IntoIterator<Item = Label>>(
+        &mut self,
+        name: &str,
+        rlabels: I,
+        temp_buffer: bool,
+    ) -> (Ref<RefCell<Self>>, Label)
+    where
+        Label: From<L>,
+    {
+        self.add_routine_x_with_labels_l::<L, I>(name, rlabels, temp_buffer, Builder::default())
     }
 }
 

@@ -5,10 +5,12 @@ use std::collections::{BTreeMap, HashMap};
 
 // IMPORTANT INFO: RoutineHandler and IndirectJumpHandler just zeroing data after reading.
 
+// TODO: Add to routine handler ability to multi-entry routine (multiple entries same return).
+
 #[derive(Clone, Debug)]
 pub struct RoutineHandler<Label> {
     name: Label,
-    routine_label: Option<Label>,
+    routine_labels: Vec<Label>,
     label_map: HashMap<String, usize>,
     labels: Vec<Label>,
     // temp_buffer - if true then temp_buffer else mem_address.
@@ -45,7 +47,7 @@ where
     pub fn new(name: &str, temp_buffer: bool, forward: bool) -> Self {
         Self {
             name: name.to_string().into(),
-            routine_label: None,
+            routine_labels: vec![name.to_string().into()],
             label_map: HashMap::new(),
             labels: vec![],
             temp_buffer,
@@ -71,7 +73,7 @@ where
     {
         Self {
             name: name.to_string().into(),
-            routine_label: Some(rlabel.into()),
+            routine_labels: vec![rlabel.into()],
             label_map: HashMap::new(),
             labels: vec![],
             temp_buffer,
@@ -81,7 +83,7 @@ where
     pub fn new_rl(name: Label, rlabel: Label, temp_buffer: bool, forward: bool) -> Self {
         Self {
             name,
-            routine_label: Some(rlabel),
+            routine_labels: vec![rlabel],
             label_map: HashMap::new(),
             labels: vec![],
             temp_buffer,
@@ -91,50 +93,79 @@ where
 
     pub fn new_ll(name: Label, temp_buffer: bool, forward: bool) -> Self {
         Self {
-            name,
-            routine_label: None,
+            name: name.clone(),
+            routine_labels: vec![name],
             label_map: HashMap::new(),
             labels: vec![],
             temp_buffer,
             forward,
         }
     }
-    pub fn new_l<L>(name: L, temp_buffer: bool, forward: bool) -> Self
+    pub fn new_l<L: Clone>(name: L, temp_buffer: bool, forward: bool) -> Self
     where
         Label: From<L>,
     {
         Self {
-            name: name.into(),
-            routine_label: None,
+            name: name.clone().into(),
+            routine_labels: vec![name.into()],
             label_map: HashMap::new(),
             labels: vec![],
             temp_buffer,
             forward,
         }
     }
-    pub fn new_mem_address_backward_l<L>(name: L) -> Self
+    pub fn new_mem_address_backward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
     {
         Self::new_l(name, false, false)
     }
-    pub fn new_mem_address_forward_l<L>(name: L) -> Self
+    pub fn new_mem_address_forward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
     {
         Self::new_l(name, false, true)
     }
-    pub fn new_temp_buffer_backward_l<L>(name: L) -> Self
+    pub fn new_temp_buffer_backward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
     {
         Self::new_l(name, true, false)
     }
-    pub fn new_temp_buffer_forward_l<L>(name: L) -> Self
+    pub fn new_temp_buffer_forward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
     {
         Self::new_l(name, true, true)
+    }
+
+    pub fn new_with_labels<I>(name: &str, rlabels: I, temp_buffer: bool, forward: bool) -> Self
+    where
+        I: IntoIterator<Item = Label>,
+    {
+        Self {
+            name: name.to_string().into(),
+            routine_labels: rlabels.into_iter().collect(),
+            label_map: HashMap::new(),
+            labels: vec![],
+            temp_buffer,
+            forward,
+        }
+    }
+
+    pub fn new_with_labels_l<L, I>(name: &str, rlabels: I, temp_buffer: bool, forward: bool) -> Self
+    where
+        I: IntoIterator<Item = L>,
+        Label: From<L>,
+    {
+        Self {
+            name: name.to_string().into(),
+            routine_labels: rlabels.into_iter().map(|x| x.into()).collect(),
+            label_map: HashMap::new(),
+            labels: vec![],
+            temp_buffer,
+            forward,
+        }
     }
 
     pub fn name(&self) -> &Label {
@@ -142,7 +173,11 @@ where
     }
 
     pub fn routine_label(&self) -> &Label {
-        self.routine_label.as_ref().unwrap_or(&self.name)
+        &self.routine_labels[0]
+    }
+
+    pub fn routine_labels(&self) -> &[Label] {
+        &self.routine_labels
     }
 
     pub fn temp_buffer(&self) -> bool {
@@ -191,9 +226,13 @@ where
         self.try_add_label(label_name, label).unwrap();
     }
 
-    pub fn try_jump_to_call(&self, label_name: &str) -> Result<Label, RoutineHandlerSimpleError> {
+    pub fn try_jump_to_call_rl(
+        &self,
+        label_name: &str,
+        rli: usize,
+    ) -> Result<Label, RoutineHandlerSimpleError> {
         if let Some(id) = self.label_map.get(label_name) {
-            Ok(format!("{}_putret_x_{:b}", self.name, id).into())
+            Ok(format!("{}_{}_putret_x_{:b}", self.name, rli, id).into())
         } else {
             return Err(RoutineHandlerSimpleError::LabelAlreadyExists(
                 self.name.to_string(),
@@ -201,17 +240,41 @@ where
             ));
         }
     }
+    pub fn try_jump_to_call(&self, label_name: &str) -> Result<Label, RoutineHandlerSimpleError> {
+        self.try_jump_to_call_rl(label_name, 0)
+    }
+
+    pub fn jump_to_call_rl(&self, label_name: &str, rli: usize) -> Label {
+        self.try_jump_to_call_rl(label_name, rli).unwrap()
+    }
 
     pub fn jump_to_call(&self, label_name: &str) -> Label {
         self.try_jump_to_call(label_name).unwrap()
     }
 
+    pub fn jump_to_next_call_rl(&self, rli: usize, extra: usize) -> Label {
+        format!(
+            "{}_{}_putret_x_{:b}",
+            self.name,
+            rli,
+            self.label_map.len() + extra
+        )
+        .into()
+    }
     pub fn jump_to_next_call(&self, extra: usize) -> Label {
-        format!("{}_putret_x_{:b}", self.name, self.label_map.len() + extra).into()
+        format!(
+            "{}_0_putret_x_{:b}",
+            self.name,
+            self.label_map.len() + extra
+        )
+        .into()
     }
 
+    pub fn jump_to_first_call_rl(name: Label, rli: usize, extra: usize) -> Label {
+        format!("{}_{}_putret_x_{:b}", name, rli, extra).into()
+    }
     pub fn jump_to_first_call(name: Label, extra: usize) -> Label {
-        format!("{}_putret_x_{:b}", name, extra).into()
+        format!("{}_0_putret_x_{:b}", name, extra).into()
     }
 
     pub fn jump_to_return(&self) -> Label {
@@ -345,62 +408,75 @@ where
                 MINF_MARW1,
             )
         };
-        let routine_label = self.routine_label();
-        if return_bits == 0 {
-            let label = if return_bits != 0 {
-                format!("{}_putret_{1}_{2:01$b}", self.name, 0, 0)
-            } else {
-                format!("{}_putret_x_{:b}", self.name, 0)
-            }
-            .into();
-            self.b_label(builder, label)?;
-            self.b_instr(
-                builder,
-                (
-                    MINF_MR,
-                    MINF_MR,
-                    routine_label.clone().into(),
-                    routine_label.clone().into(),
-                ),
-            )?;
-            return Ok(());
-        }
-        let label_num = self.label_map.len();
-        for b in 0..return_bits {
-            let level = return_bits - b - 1;
-            // id_shifted - shifted id by (b + 1) bits right.
-            for id_shifted in 0..((label_num + ((1 << b) - 1)) >> b) {
-                let label = if level + 1 != return_bits {
-                    format!("{}_putret_{1}_{2:01$b}", self.name, level + 1, id_shifted)
+        for (rli, routine_label) in self.routine_labels.iter().enumerate() {
+            if return_bits == 0 {
+                let label = if return_bits != 0 {
+                    format!("{}_{}_putret_{2}_{3:02$b}", self.name, rli, 0, 0)
                 } else {
-                    format!("{}_putret_x_{:b}", self.name, id_shifted)
+                    format!("{}_{}_putret_x_{:b}", self.name, rli, 0)
                 }
                 .into();
                 self.b_label(builder, label)?;
-                let bit = (id_shifted & 1) != 0;
-                let rw = if bit { xxrw1 } else { xxrw0 };
-                if b + 1 == return_bits {
-                    // if last stage then jump to routine.
-                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
-                    self.b_instr(
-                        builder,
-                        (
-                            xxb,
-                            xxb,
-                            routine_label.clone().into(),
-                            routine_label.clone().into(),
-                        ),
-                    )?;
-                } else {
-                    // if not last bit then jump to state in next stage.
-                    let label: Label = if level != return_bits {
-                        format!("{}_putret_{1}_{2:01$b}", self.name, level, id_shifted >> 1)
+                self.b_instr(
+                    builder,
+                    (
+                        MINF_MR,
+                        MINF_MR,
+                        routine_label.clone().into(),
+                        routine_label.clone().into(),
+                    ),
+                )?;
+                return Ok(());
+            }
+            let label_num = self.label_map.len();
+            for b in 0..return_bits {
+                let level = return_bits - b - 1;
+                // id_shifted - shifted id by (b + 1) bits right.
+                for id_shifted in 0..((label_num + ((1 << b) - 1)) >> b) {
+                    let label = if level + 1 != return_bits {
+                        format!(
+                            "{}_{}_putret_{2}_{3:02$b}",
+                            self.name,
+                            rli,
+                            level + 1,
+                            id_shifted
+                        )
                     } else {
-                        format!("{}_putret_x_{:b}", self.name, id_shifted)
+                        format!("{}_{}_putret_x_{:b}", self.name, rli, id_shifted)
                     }
                     .into();
-                    self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
-                    self.b_instr(builder, (xxb, xxb, label.clone().into(), label.into()))?;
+                    self.b_label(builder, label)?;
+                    let bit = (id_shifted & 1) != 0;
+                    let rw = if bit { xxrw1 } else { xxrw0 };
+                    if b + 1 == return_bits {
+                        // if last stage then jump to routine.
+                        self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
+                        self.b_instr(
+                            builder,
+                            (
+                                xxb,
+                                xxb,
+                                routine_label.clone().into(),
+                                routine_label.clone().into(),
+                            ),
+                        )?;
+                    } else {
+                        // if not last bit then jump to state in next stage.
+                        let label: Label = if level != return_bits {
+                            format!(
+                                "{}_{}_putret_{2}_{3:02$b}",
+                                self.name,
+                                rli,
+                                level,
+                                id_shifted >> 1
+                            )
+                        } else {
+                            format!("{}_{}_putret_x_{:b}", self.name, rli, id_shifted)
+                        }
+                        .into();
+                        self.b_instr(builder, (rw, rw, 1isize.into(), 1isize.into()))?;
+                        self.b_instr(builder, (xxb, xxb, label.clone().into(), label.into()))?;
+                    }
                 }
             }
         }
