@@ -688,7 +688,7 @@ where
         Ok((newrb, ret_label))
     }
 
-    pub fn add_routine_x_with_labels_l<L, I: IntoIterator<Item = Label>>(
+    pub fn add_routine_x_with_labels_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         name: &str,
         rlabels: I,
@@ -810,7 +810,7 @@ where
         self.try_add_routine_x_with_labels_l(name, rlabels, temp_buffer, Builder::default())
     }
 
-    pub fn add_routine_with_labels_l<L, I: IntoIterator<Item = Label>>(
+    pub fn add_routine_with_labels_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         name: &str,
         rlabels: I,
