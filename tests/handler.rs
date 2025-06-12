@@ -226,6 +226,227 @@ fn test_routine_handler_rcall() {
     );
 }
 
+#[test]
+fn test_routine_handler_multiple_entries() {
+    let number = 5;
+    let mut builder = MISimpleBuilder::new();
+    let mut ret_handler = RoutineHandler::<String>::new_with_labels_l(
+        "routine0",
+        ["routine0_a", "routine0_b", "routine0_c"],
+        true,
+        true,
+    );
+    builder.l("routine0");
+    for i in 0..number {
+        let cslabel = format!("code{}s", i);
+        let cretlabel = format!("code{}_ret", i);
+        ret_handler.add_label(&cslabel, cretlabel);
+    }
+    builder.l("routine0_a");
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
+    builder.l("routine0_b");
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
+    builder.l("routine0_c");
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
+    for i in 0..number {
+        let cslabel = format!("code{}s", i);
+        let cretlabel = format!("code{}_ret", i);
+        for j in 0..3 {
+            let clabel = format!("code{}_{}", i, j);
+            builder.l(clabel.clone());
+            builder.i(MINF_MR);
+            builder.i((
+                MINF_MR,
+                MinInfRel::from(ret_handler.jump_to_call_rl(&cslabel, j)),
+            ));
+        }
+        builder.l(cretlabel.clone());
+        builder.i(MINF_MR);
+    }
+    ret_handler.install(Some(3), &mut builder);
+    assert_eq!(
+        (
+            vec![
+                MinInfInstr::new(MINF_MR, MINF_MR, 98, 98),
+                (MINF_MR, MINF_MR, 98, 98).into(),
+                (MINF_MR, MINF_MR, 98, 98).into(),
+                (MINF_MR, MINF_MR, 4, 4).into(),
+                (MINF_MR, MINF_MR, 38, 38).into(),
+                (MINF_MR, MINF_MR, 6, 6).into(),
+                (MINF_MR, MINF_MR, 58, 58).into(),
+                (MINF_MR, MINF_MR, 8, 8).into(),
+                (MINF_MR, MINF_MR, 78, 78).into(),
+                (MINF_MR, MINF_MR, 10, 10).into(),
+                (MINF_MR, MINF_MR, 11, 11).into(),
+                (MINF_MR, MINF_MR, 40, 40).into(),
+                (MINF_MR, MINF_MR, 13, 13).into(),
+                (MINF_MR, MINF_MR, 60, 60).into(),
+                (MINF_MR, MINF_MR, 15, 15).into(),
+                (MINF_MR, MINF_MR, 80, 80).into(),
+                (MINF_MR, MINF_MR, 17, 17).into(),
+                (MINF_MR, MINF_MR, 18, 18).into(),
+                (MINF_MR, MINF_MR, 42, 42).into(),
+                (MINF_MR, MINF_MR, 20, 20).into(),
+                (MINF_MR, MINF_MR, 62, 62).into(),
+                (MINF_MR, MINF_MR, 22, 22).into(),
+                (MINF_MR, MINF_MR, 82, 82).into(),
+                (MINF_MR, MINF_MR, 24, 24).into(),
+                (MINF_MR, MINF_MR, 25, 25).into(),
+                (MINF_MR, MINF_MR, 44, 44).into(),
+                (MINF_MR, MINF_MR, 27, 27).into(),
+                (MINF_MR, MINF_MR, 64, 64).into(),
+                (MINF_MR, MINF_MR, 29, 29).into(),
+                (MINF_MR, MINF_MR, 84, 84).into(),
+                (MINF_MR, MINF_MR, 31, 31).into(),
+                (MINF_MR, MINF_MR, 32, 32).into(),
+                (MINF_MR, MINF_MR, 46, 46).into(),
+                (MINF_MR, MINF_MR, 34, 34).into(),
+                (MINF_MR, MINF_MR, 66, 66).into(),
+                (MINF_MR, MINF_MR, 36, 36).into(),
+                (MINF_MR, MINF_MR, 86, 86).into(),
+                (MINF_MR, MINF_MR, 38, 38).into(),
+                (MINF_TBRW0, MINF_TBRW0, 39, 39).into(),
+                (MINF_TBRF, MINF_TBRF, 48, 48).into(),
+                (MINF_TBRW1, MINF_TBRW1, 41, 41).into(),
+                (MINF_TBRF, MINF_TBRF, 48, 48).into(),
+                (MINF_TBRW0, MINF_TBRW0, 43, 43).into(),
+                (MINF_TBRF, MINF_TBRF, 50, 50).into(),
+                (MINF_TBRW1, MINF_TBRW1, 45, 45).into(),
+                (MINF_TBRF, MINF_TBRF, 50, 50).into(),
+                (MINF_TBRW0, MINF_TBRW0, 47, 47).into(),
+                (MINF_TBRF, MINF_TBRF, 52, 52).into(),
+                (MINF_TBRW0, MINF_TBRW0, 49, 49).into(),
+                (MINF_TBRF, MINF_TBRF, 54, 54).into(),
+                (MINF_TBRW1, MINF_TBRW1, 51, 51).into(),
+                (MINF_TBRF, MINF_TBRF, 54, 54).into(),
+                (MINF_TBRW0, MINF_TBRW0, 53, 53).into(),
+                (MINF_TBRF, MINF_TBRF, 56, 56).into(),
+                (MINF_TBRW0, MINF_TBRW0, 55, 55).into(),
+                (MINF_TBRF, MINF_TBRF, 0, 0).into(),
+                (MINF_TBRW1, MINF_TBRW1, 57, 57).into(),
+                (MINF_TBRF, MINF_TBRF, 0, 0).into(),
+                (MINF_TBRW0, MINF_TBRW0, 59, 59).into(),
+                (MINF_TBRF, MINF_TBRF, 68, 68).into(),
+                (MINF_TBRW1, MINF_TBRW1, 61, 61).into(),
+                (MINF_TBRF, MINF_TBRF, 68, 68).into(),
+                (MINF_TBRW0, MINF_TBRW0, 63, 63).into(),
+                (MINF_TBRF, MINF_TBRF, 70, 70).into(),
+                (MINF_TBRW1, MINF_TBRW1, 65, 65).into(),
+                (MINF_TBRF, MINF_TBRF, 70, 70).into(),
+                (MINF_TBRW0, MINF_TBRW0, 67, 67).into(),
+                (MINF_TBRF, MINF_TBRF, 72, 72).into(),
+                (MINF_TBRW0, MINF_TBRW0, 69, 69).into(),
+                (MINF_TBRF, MINF_TBRF, 74, 74).into(),
+                (MINF_TBRW1, MINF_TBRW1, 71, 71).into(),
+                (MINF_TBRF, MINF_TBRF, 74, 74).into(),
+                (MINF_TBRW0, MINF_TBRW0, 73, 73).into(),
+                (MINF_TBRF, MINF_TBRF, 76, 76).into(),
+                (MINF_TBRW0, MINF_TBRW0, 75, 75).into(),
+                (MINF_TBRF, MINF_TBRF, 1, 1).into(),
+                (MINF_TBRW1, MINF_TBRW1, 77, 77).into(),
+                (MINF_TBRF, MINF_TBRF, 1, 1).into(),
+                (MINF_TBRW0, MINF_TBRW0, 79, 79).into(),
+                (MINF_TBRF, MINF_TBRF, 88, 88).into(),
+                (MINF_TBRW1, MINF_TBRW1, 81, 81).into(),
+                (MINF_TBRF, MINF_TBRF, 88, 88).into(),
+                (MINF_TBRW0, MINF_TBRW0, 83, 83).into(),
+                (MINF_TBRF, MINF_TBRF, 90, 90).into(),
+                (MINF_TBRW1, MINF_TBRW1, 85, 85).into(),
+                (MINF_TBRF, MINF_TBRF, 90, 90).into(),
+                (MINF_TBRW0, MINF_TBRW0, 87, 87).into(),
+                (MINF_TBRF, MINF_TBRF, 92, 92).into(),
+                (MINF_TBRW0, MINF_TBRW0, 89, 89).into(),
+                (MINF_TBRF, MINF_TBRF, 94, 94).into(),
+                (MINF_TBRW1, MINF_TBRW1, 91, 91).into(),
+                (MINF_TBRF, MINF_TBRF, 94, 94).into(),
+                (MINF_TBRW0, MINF_TBRW0, 93, 93).into(),
+                (MINF_TBRF, MINF_TBRF, 96, 96).into(),
+                (MINF_TBRW0, MINF_TBRW0, 95, 95).into(),
+                (MINF_TBRF, MINF_TBRF, 2, 2).into(),
+                (MINF_TBRW1, MINF_TBRW1, 97, 97).into(),
+                (MINF_TBRF, MINF_TBRF, 2, 2).into(),
+                (MINF_TBB, MINF_TBB, 99, 99).into(),
+                (MINF_TBRW0, MINF_TBRW0, 100, 100).into(),
+                (MINF_TBB, MINF_TBB, 101, 103).into(),
+                (MINF_TBRW0, MINF_TBRW0, 102, 102).into(),
+                (MINF_TBB, MINF_TBB, 105, 107).into(),
+                (MINF_TBRW0, MINF_TBRW0, 104, 104).into(),
+                (MINF_TBB, MINF_TBB, 109, 109).into(),
+                (MINF_TBRW0, MINF_TBRW0, 106, 106).into(),
+                (MINF_MR, MINF_MR, 9, 16).into(),
+                (MINF_TBRW0, MINF_TBRW0, 108, 108).into(),
+                (MINF_MR, MINF_MR, 23, 30).into(),
+                (MINF_TBRW0, MINF_TBRW0, 110, 110).into(),
+                (MINF_MR, MINF_MR, 37, 37).into(),
+            ],
+            vec![
+                ("code0_0".to_string(), 3),
+                ("code0_1".to_string(), 5),
+                ("code0_2".to_string(), 7),
+                ("code0_ret".to_string(), 9),
+                ("code1_0".to_string(), 10),
+                ("code1_1".to_string(), 12),
+                ("code1_2".to_string(), 14),
+                ("code1_ret".to_string(), 16),
+                ("code2_0".to_string(), 17),
+                ("code2_1".to_string(), 19),
+                ("code2_2".to_string(), 21),
+                ("code2_ret".to_string(), 23),
+                ("code3_0".to_string(), 24),
+                ("code3_1".to_string(), 26),
+                ("code3_2".to_string(), 28),
+                ("code3_ret".to_string(), 30),
+                ("code4_0".to_string(), 31),
+                ("code4_1".to_string(), 33),
+                ("code4_2".to_string(), 35),
+                ("code4_ret".to_string(), 37),
+                ("routine0".to_string(), 0),
+                ("routine0_0_putret_1_0".to_string(), 54),
+                ("routine0_0_putret_1_1".to_string(), 56),
+                ("routine0_0_putret_2_00".to_string(), 48),
+                ("routine0_0_putret_2_01".to_string(), 50),
+                ("routine0_0_putret_2_10".to_string(), 52),
+                ("routine0_0_putret_x_0".to_string(), 38),
+                ("routine0_0_putret_x_1".to_string(), 40),
+                ("routine0_0_putret_x_10".to_string(), 42),
+                ("routine0_0_putret_x_100".to_string(), 46),
+                ("routine0_0_putret_x_11".to_string(), 44),
+                ("routine0_1_putret_1_0".to_string(), 74),
+                ("routine0_1_putret_1_1".to_string(), 76),
+                ("routine0_1_putret_2_00".to_string(), 68),
+                ("routine0_1_putret_2_01".to_string(), 70),
+                ("routine0_1_putret_2_10".to_string(), 72),
+                ("routine0_1_putret_x_0".to_string(), 58),
+                ("routine0_1_putret_x_1".to_string(), 60),
+                ("routine0_1_putret_x_10".to_string(), 62),
+                ("routine0_1_putret_x_100".to_string(), 66),
+                ("routine0_1_putret_x_11".to_string(), 64),
+                ("routine0_2_putret_1_0".to_string(), 94),
+                ("routine0_2_putret_1_1".to_string(), 96),
+                ("routine0_2_putret_2_00".to_string(), 88),
+                ("routine0_2_putret_2_01".to_string(), 90),
+                ("routine0_2_putret_2_10".to_string(), 92),
+                ("routine0_2_putret_x_0".to_string(), 78),
+                ("routine0_2_putret_x_1".to_string(), 80),
+                ("routine0_2_putret_x_10".to_string(), 82),
+                ("routine0_2_putret_x_100".to_string(), 86),
+                ("routine0_2_putret_x_11".to_string(), 84),
+                ("routine0_a".to_string(), 0),
+                ("routine0_b".to_string(), 1),
+                ("routine0_c".to_string(), 2),
+                ("routine0_return".to_string(), 98),
+                ("routine0_return_id_0_0".to_string(), 99),
+                ("routine0_return_id_1_0".to_string(), 101),
+                ("routine0_return_id_1_1".to_string(), 103),
+                ("routine0_return_id_2_00".to_string(), 105),
+                ("routine0_return_id_2_01".to_string(), 107),
+                ("routine0_return_id_2_10".to_string(), 109),
+            ]
+        ),
+        builder.to_code()
+    );
+}
+
 use min_infmachine::MinInfMachine;
 
 // return table and stop step
