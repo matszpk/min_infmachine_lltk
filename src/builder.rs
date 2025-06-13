@@ -34,6 +34,28 @@ impl<T: Clone> LabelJoin<[T]> for Vec<T> {
     }
 }
 
+pub trait DefaultSep {
+    fn default_sep() -> Self;
+}
+
+impl DefaultSep for &str {
+    fn default_sep() -> Self {
+        ":"
+    }
+}
+
+impl DefaultSep for String {
+    fn default_sep() -> Self {
+        ":".to_string()
+    }
+}
+
+impl<T: DefaultSep> DefaultSep for Vec<T> {
+    fn default_sep() -> Self {
+        vec![T::default_sep()]
+    }
+}
+
 // Builder
 
 pub type LabelPos<Label> = (Label, bool);
@@ -2013,7 +2035,17 @@ pub struct LocalLabels<'a, Builder, Label> {
 }
 
 impl<'a, Builder, Label> LocalLabels<'a, Builder, Label> {
-    pub fn new<L, L2>(b: &'a mut Builder, name: L, sep: L2) -> Self
+    pub fn new<L>(b: &'a mut Builder, name: L) -> Self
+    where
+        Label: From<L> + DefaultSep,
+    {
+        Self {
+            name: name.into(),
+            sep: Label::default_sep(),
+            b,
+        }
+    }
+    pub fn new_with_sep<L, L2>(b: &'a mut Builder, name: L, sep: L2) -> Self
     where
         Label: From<L> + From<L2>,
     {

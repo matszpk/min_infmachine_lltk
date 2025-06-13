@@ -1557,7 +1557,7 @@ fn test_min_inf_builder_with_var_state_snx_errors() {
 #[test]
 fn test_min_inf_builder_local_labels() {
     let mut builder = MinInfBuilder::<String, MinInfBuildInstr<_>>::new();
-    let mut l = LocalLabels::new(&mut builder, "myfunc", "::");
+    let mut l = LocalLabels::new_with_sep(&mut builder, "myfunc", "::");
     l.add_label("start".to_string());
     l.b.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
     l.b.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
@@ -1608,7 +1608,7 @@ fn test_min_inf_builder_local_labels() {
 fn test_min_inf_builder_with_var_state_snx_2_local_labels() {
     let builder = MinInfBuilder::<String, MinInfBInstrSingleSVInt<_>>::new();
     let mut builder = MinInfWithStateVar::new(builder, 3);
-    let mut l = LocalLabels::new(&mut builder, "myfuncx", "::");
+    let mut l = LocalLabels::new_with_sep(&mut builder, "myfuncx", "::");
     l.add_label("start");
     l.b.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
     l.b.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
