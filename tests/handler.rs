@@ -447,6 +447,81 @@ fn test_routine_handler_multiple_entries() {
     );
 }
 
+#[test]
+fn test_routine_handler_multiple_entries_one_ret() {
+    let number = 1;
+    let mut builder = MISimpleBuilder::new();
+    let mut ret_handler = RoutineHandler::<String>::new_with_labels_l(
+        "routine0",
+        ["routine0_a", "routine0_b", "routine0_c"],
+        true,
+        true,
+    );
+    builder.l("routine0");
+    for i in 0..number {
+        let cslabel = format!("code{}s", i);
+        let cretlabel = format!("code{}_ret", i);
+        ret_handler.add_label(&cslabel, cretlabel);
+    }
+    builder.l("routine0_a");
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
+    builder.l("routine0_b");
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
+    builder.l("routine0_c");
+    builder.i((MINF_MR, MinInfRel::from(ret_handler.jump_to_return())));
+    for i in 0..number {
+        let cslabel = format!("code{}s", i);
+        let cretlabel = format!("code{}_ret", i);
+        for j in 0..3 {
+            let clabel = format!("code{}_{}", i, j);
+            builder.l(clabel.clone());
+            builder.i(MINF_MR);
+            builder.i((
+                MINF_MR,
+                MinInfRel::from(ret_handler.jump_to_call_rl(&cslabel, j)),
+            ));
+        }
+        builder.l(cretlabel.clone());
+        builder.i(MINF_MR);
+    }
+    ret_handler.install(None, &mut builder);
+    assert_eq!(
+        (
+            vec![
+                MinInfInstr::new(MINF_MR, MINF_MR, 13, 13),
+                (MINF_MR, MINF_MR, 13, 13).into(),
+                (MINF_MR, MINF_MR, 13, 13).into(),
+                (MINF_MR, MINF_MR, 4, 4).into(),
+                (MINF_MR, MINF_MR, 10, 10).into(),
+                (MINF_MR, MINF_MR, 6, 6).into(),
+                (MINF_MR, MINF_MR, 11, 11).into(),
+                (MINF_MR, MINF_MR, 8, 8).into(),
+                (MINF_MR, MINF_MR, 12, 12).into(),
+                (MINF_MR, MINF_MR, 10, 10).into(),
+                (MINF_MR, MINF_MR, 0, 0).into(),
+                (MINF_MR, MINF_MR, 1, 1).into(),
+                (MINF_MR, MINF_MR, 2, 2).into(),
+                (MINF_MR, MINF_MR, 9, 9).into(),
+            ],
+            vec![
+                ("code0_0".to_string(), 3),
+                ("code0_1".to_string(), 5),
+                ("code0_2".to_string(), 7),
+                ("code0_ret".to_string(), 9),
+                ("routine0".to_string(), 0),
+                ("routine0_0_putret_x_0".to_string(), 10),
+                ("routine0_1_putret_x_0".to_string(), 11),
+                ("routine0_2_putret_x_0".to_string(), 12),
+                ("routine0_a".to_string(), 0),
+                ("routine0_b".to_string(), 1),
+                ("routine0_c".to_string(), 2),
+                ("routine0_return".to_string(), 13),
+            ]
+        ),
+        builder.to_code()
+    );
+}
+
 use min_infmachine::MinInfMachine;
 
 // return table and stop step

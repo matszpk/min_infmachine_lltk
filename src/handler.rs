@@ -410,12 +410,7 @@ where
         };
         for (rli, routine_label) in self.routine_labels.iter().enumerate() {
             if return_bits == 0 {
-                let label = if return_bits != 0 {
-                    format!("{}_{}_putret_{2}_{3:02$b}", self.name, rli, 0, 0)
-                } else {
-                    format!("{}_{}_putret_x_{:b}", self.name, rli, 0)
-                }
-                .into();
+                let label = format!("{}_{}_putret_x_{:b}", self.name, rli, 0).into();
                 self.b_label(builder, label)?;
                 self.b_instr(
                     builder,
@@ -426,7 +421,7 @@ where
                         routine_label.clone().into(),
                     ),
                 )?;
-                return Ok(());
+                continue;
             }
             let label_num = self.label_map.len();
             for b in 0..return_bits {
