@@ -5,8 +5,6 @@ use std::collections::{BTreeMap, HashMap};
 
 // IMPORTANT INFO: RoutineHandler and IndirectJumpHandler just zeroing data after reading.
 
-// TODO: Add to routine handler ability to multi-entry routine (multiple entries same return).
-
 #[derive(Clone, Debug)]
 pub struct RoutineHandler<Label> {
     name: Label,
