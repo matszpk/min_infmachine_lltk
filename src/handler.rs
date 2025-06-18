@@ -2432,3 +2432,19 @@ where
             .unwrap();
     }
 }
+
+pub fn vecu32_to_longdata(data: Vec<u32>, bits: usize) -> (Vec<u8>, u8, u8) {
+    let mut out = data
+        .into_iter()
+        .map(|v| v.to_ne_bytes())
+        .flatten()
+        .take((bits + 7) >> 3)
+        .collect::<Vec<_>>();
+    let (last, last_bits) = if (bits & 7) != 0 {
+        let last_bits = u8::try_from(bits & 7).unwrap();
+        (out.pop().unwrap() & ((1 << last_bits) - 1), last_bits)
+    } else {
+        (0, 0)
+    };
+    (out, last, last_bits)
+}

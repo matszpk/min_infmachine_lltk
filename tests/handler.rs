@@ -2112,3 +2112,32 @@ fn test_long_data_handler_calls() {
         builder.to_code()
     );
 }
+
+#[test]
+fn test_vecu32_to_longdata() {
+    assert_eq!((vec![], 0, 0), vecu32_to_longdata(vec![0], 0));
+    assert_eq!(
+        (vec![0x34, 0xaa, 0xff], 0, 0),
+        vecu32_to_longdata(vec![0xffaa34], 24)
+    );
+    assert_eq!(
+        (vec![0x34, 0xaa], 15, 4),
+        vecu32_to_longdata(vec![0xffaa34], 20)
+    );
+    assert_eq!(
+        (
+            vec![0x01, 0x9a, 0x84, 0x03, 0x9e, 0xa8, 0x93, 0x5f, 0x82, 0x27],
+            1,
+            2
+        ),
+        vecu32_to_longdata(vec![0x3849a01, 0x5f93a89e, 0x52782], 82)
+    );
+    assert_eq!(
+        (vec![0x01, 0x9a, 0x84, 0x03, 0x9e, 0xa8, 0x93, 0x5f], 0, 0),
+        vecu32_to_longdata(vec![0x3849a01, 0x5f93a89e, 0x52782], 64)
+    );
+    assert_eq!(
+        (vec![0x01, 0x9a, 0x84, 0x03, 0x9e, 0xa8, 0x93, 0x5f], 0, 0),
+        vecu32_to_longdata(vec![0x3849a01, 0x5f93a89e], 64)
+    );
+}
