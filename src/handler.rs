@@ -2436,7 +2436,7 @@ where
 pub fn vecu32_to_longdata(data: Vec<u32>, bits: usize) -> (Vec<u8>, u8, u8) {
     let mut out = data
         .into_iter()
-        .map(|v| v.to_ne_bytes())
+        .map(|v| v.to_le_bytes())
         .flatten()
         .take((bits + 7) >> 3)
         .collect::<Vec<_>>();
