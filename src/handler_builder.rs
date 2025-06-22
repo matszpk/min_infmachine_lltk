@@ -85,6 +85,26 @@ where
     }
 }
 
+fn ldh_check_name<Label>(ldh: &LongDataHandler<Label>, ldh_check_name_base: &Label) -> Label
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display + DefaultSep + LabelJoin,
+{
+    let mut name = ldh_check_name_base.clone();
+    name.label_join(&Label::default_sep());
+    name.label_join(ldh.name());
+    name
+}
+
+fn ldh_check_name2<Label>(ldh_name: &String, ldh_check_name_base: &Label) -> Label
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display + DefaultSep + LabelJoin,
+{
+    let mut name = ldh_check_name_base.clone();
+    name.label_join(&Label::default_sep());
+    name.label_join(&Label::from(ldh_name.clone()));
+    name
+}
+
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Label: Clone + From<Label> + From<String> + std::fmt::Display,
@@ -347,6 +367,44 @@ where
     pub fn has_indjump(&self, name: &str) -> bool {
         self.indjump_map.borrow().contains_key(name)
     }
+}
+
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display + DefaultSep + LabelJoin,
+    MinInfRel<Label>: From<Label>,
+    Builder: Default + MinInfLabelTrait<Label>,
+    <Builder as builder::MinInfLabelTrait<Label>>::Error: std::fmt::Debug,
+{
+    fn add_longdata_handler_check(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>> {
+        let lname = name.to_string().into();
+        let name = if !temp_buffer && self.ma_ldh_check_name_base.is_some() {
+            ldh_check_name2(&lname, self.ma_ldh_check_name_base.as_ref().unwrap())
+        } else if temp_buffer && self.tb_ldh_check_name_base.is_some() {
+            ldh_check_name2(&lname, self.tb_ldh_check_name_base.as_ref().unwrap())
+        } else {
+            return Ok(());
+        };
+        let name = name.to_string();
+        let mut rm = self.routine_map.borrow_mut();
+        if rm.contains_key(&name) {
+            return Err(HandlerBuilderError::RoutineAlreadyExists(name.to_string()));
+        }
+        let rh = RoutineHandler::new(&name, !temp_buffer, true);
+        rm.insert(
+            name.to_string(),
+            (
+                RefCell::new(rh),
+                RefCell::new(self.new_with_routine_map(Builder::default())),
+            ),
+        );
+        // do not put routine label. just put later
+        Ok(())
+    }
 
     // long data
     pub fn try_add_longdata_handler(
@@ -354,17 +412,20 @@ where
         name: &str,
         temp_buffer: bool,
         per_bits: usize,
-    ) -> Result<(), HandlerBuilderError<()>> {
-        let mut longdata_handler_map = self.longdata_handler_map.borrow_mut();
-        if longdata_handler_map.contains_key(name) {
-            return Err(HandlerBuilderError::LongDataHandlerAlreadyExists(
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>> {
+        {
+            let mut longdata_handler_map = self.longdata_handler_map.borrow_mut();
+            if longdata_handler_map.contains_key(name) {
+                return Err(HandlerBuilderError::LongDataHandlerAlreadyExists(
+                    name.to_string(),
+                ));
+            }
+            longdata_handler_map.insert(
                 name.to_string(),
-            ));
+                RefCell::new(LongDataHandler::new(name, temp_buffer, per_bits)),
+            );
         }
-        longdata_handler_map.insert(
-            name.to_string(),
-            RefCell::new(LongDataHandler::new(name, temp_buffer, per_bits)),
-        );
+        self.add_longdata_handler_check(name, temp_buffer)?;
         Ok(())
     }
     pub fn add_longdata_handler(&mut self, name: &str, temp_buffer: bool, per_bits: usize) {
@@ -397,11 +458,13 @@ where
     {
         self.try_add_longdata(hname, data, jump).unwrap()
     }
+}
 
-    pub fn has_longdata_handler(&self, name: &str) -> bool {
-        self.longdata_handler_map.borrow().contains_key(name)
-    }
-
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    MinInfRel<Label>: From<Label>,
+{
     // Data handler
     pub fn try_add_data_handler(
         &mut self,
@@ -779,7 +842,7 @@ where
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    Label: Clone + From<Label> + From<String> + std::fmt::Display + DefaultSep,
     MinInfRel<Label>: From<Label>,
     Builder: Default + MinInfLabelTrait<Label>,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
@@ -1330,19 +1393,13 @@ where
                 let ldh = ldh.borrow();
                 let rname = if ldh.temp_buffer() {
                     if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
-                        let mut name = ldh_check_name_base.clone();
-                        name.label_join(&Label::default_sep());
-                        name.label_join(ldh.name());
-                        Some(name)
+                        Some(ldh_check_name(&ldh, ldh_check_name_base))
                     } else {
                         None
                     }
                 } else {
                     if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
-                        let mut name = ldh_check_name_base.clone();
-                        name.label_join(&Label::default_sep());
-                        name.label_join(ldh.name());
-                        Some(name)
+                        Some(ldh_check_name(&ldh, ldh_check_name_base))
                     } else {
                         None
                     }
@@ -1396,19 +1453,13 @@ where
                 let ldh = ldh.borrow();
                 let rname = if ldh.temp_buffer() {
                     if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
-                        let mut name = ldh_check_name_base.clone();
-                        name.label_join(&Label::default_sep());
-                        name.label_join(ldh.name());
-                        Some(name)
+                        Some(ldh_check_name(&ldh, ldh_check_name_base))
                     } else {
                         None
                     }
                 } else {
                     if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
-                        let mut name = ldh_check_name_base.clone();
-                        name.label_join(&Label::default_sep());
-                        name.label_join(ldh.name());
-                        Some(name)
+                        Some(ldh_check_name(&ldh, ldh_check_name_base))
                     } else {
                         None
                     }
@@ -1435,19 +1486,13 @@ where
                     let ldh = ldh2.borrow();
                     let rname = if ldh.temp_buffer() {
                         if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
-                            let mut name = ldh_check_name_base.clone();
-                            name.label_join(&Label::default_sep());
-                            name.label_join(ldh.name());
-                            Some(name)
+                            Some(ldh_check_name(&ldh, ldh_check_name_base))
                         } else {
                             None
                         }
                     } else {
                         if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
-                            let mut name = ldh_check_name_base.clone();
-                            name.label_join(&Label::default_sep());
-                            name.label_join(ldh.name());
-                            Some(name)
+                            Some(ldh_check_name(&ldh, ldh_check_name_base))
                         } else {
                             None
                         }
@@ -2090,7 +2135,7 @@ pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5, E6> {
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
     for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<String> + std::fmt::Display + LabelJoin,
+    Label: Clone + From<String> + std::fmt::Display + LabelJoin + DefaultSep,
     MinInfRel<Label>: From<Label>,
     Builder: MinInfToCodeTrait<Label, MinInfInstr>
         + MinInfBuilderTrait<Label, PutInstr>
@@ -2122,6 +2167,7 @@ where
     >;
 
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
+        let mut ld_max_ret_bits_map = BTreeMap::new();
         let mut rbs = vec![];
         for (_, (rh, rb)) in self.routine_map.take() {
             let rh = rh.into_inner();
@@ -2131,16 +2177,16 @@ where
             } else {
                 self.ma_return_bits
             };
+            let rhret = rh.jump_to_return();
             rh.try_install(rbits, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
-            rbs.push((name, rb));
+            rbs.push((name, rb, rhret));
         }
         for (_, indjump) in self.indjump_map.take() {
             indjump
                 .try_install(None, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::IndJumpHandler(e))?;
         }
-        let mut ld_max_ret_bits_map = BTreeMap::new();
         for (ldh_name, longdata_handler) in self.longdata_handler_map.take() {
             let longdata_handler = longdata_handler.into_inner();
             let ldh_tb = longdata_handler.temp_buffer();
@@ -2149,27 +2195,84 @@ where
                 .map_err(|e| HandlerBuilderToCodeError::LongDataHandler(e))?;
             ld_max_ret_bits_map.insert(ldh_name, (max_ret_bits, ldh_tb));
         }
-        // if let Some(ma_ldh_check_name_base) = self.ma_ldh_check_name_base {
-        //     for (ldh_name, (max_ret_bits, tb)) in
-        //         ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| !*tb)
-        //     {
-        //         // create routine
-        //         let check_fix_ldh_name = ma_ldh_check_name_base.label_join();
-        //     }
-        // }
-        // if let Some(tb_ldh_check_name_base) = self.tb_ldh_check_name_base {
-        //     for (ldh_name, (max_ret_bits, tb)) in
-        //         ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| *tb)
-        //     {
-        //         // create routine
-        //     }
-        // }
+        // create routines to check and fix stack for longdata handlers
+        if let Some(ma_ldh_check_name_base) = self.ma_ldh_check_name_base.clone() {
+            for (ldh_name, (max_ret_bits, _)) in
+                ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| !*tb)
+            {
+                let rname = ldh_check_name2(&ldh_name, &ma_ldh_check_name_base);
+                // create routine
+                let rname_s = rname.clone().to_string();
+                let pos = rbs
+                    .binary_search_by_key(&&rname_s, |(key, _, _)| key)
+                    .unwrap();
+                {
+                    let tb_ret_bits = self.tb_return_bits.unwrap_or(0);
+                    let check_bits = if 2 * tb_ret_bits <= *max_ret_bits {
+                        max_ret_bits - 2 * tb_ret_bits
+                    } else {
+                        0
+                    };
+                    let check_bits_bits =
+                        std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
+                    let (_, rb, ret) = &mut rbs[pos];
+                    let mut rb = rb.borrow_mut();
+                    rb.try_add_label(rname_s.clone());
+                    for b in 0..check_bits_bits {
+                        let drw = minf_marw(((check_bits >> b) & 1) != 0);
+                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                        // put 0 or 1 if end of number
+                        let drw = minf_marw(b + 1 >= check_bits_bits);
+                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                    }
+                    self.call_01(&rname_s, MINF_MR);
+                    rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
+                }
+                // LocalLabels
+            }
+        }
+        if let Some(ma_ldh_check_name_base) = self.ma_ldh_check_name_base.clone() {
+            for (ldh_name, (max_ret_bits, _)) in
+                ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| *tb)
+            {
+                let rname = ldh_check_name2(&ldh_name, &ma_ldh_check_name_base);
+                // create routine
+                let rname_s = rname.clone().to_string();
+                let pos = rbs
+                    .binary_search_by_key(&&rname_s, |(key, _, _)| key)
+                    .unwrap();
+                {
+                    let tb_ret_bits = self.tb_return_bits.unwrap_or(0);
+                    let check_bits = if 2 * tb_ret_bits <= *max_ret_bits {
+                        max_ret_bits - 2 * tb_ret_bits
+                    } else {
+                        0
+                    };
+                    let check_bits_bits =
+                        std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
+                    let (_, rb, ret) = &mut rbs[pos];
+                    let mut rb = rb.borrow_mut();
+                    rb.try_add_label(rname_s.clone());
+                    for b in 0..check_bits_bits {
+                        let drw = minf_tbrw(((check_bits >> b) & 1) != 0);
+                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                        // put 0 or 1 if end of number
+                        let drw = minf_tbrw(b + 1 >= check_bits_bits);
+                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                    }
+                    self.call_01(&rname_s, MINF_MR);
+                    rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
+                }
+                // LocalLabels
+            }
+        }
+        //
         for (_, data_handler) in self.data_handler_map.take() {
             data_handler
                 .try_install(&mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::DataHandler(e))?;
         }
-        for (name, rb) in rbs {
+        for (name, rb, _) in rbs {
             self.b
                 .join(rb.into_inner().b)
                 .map_err(|e| HandlerBuilderToCodeError::Join(name, e))?;
