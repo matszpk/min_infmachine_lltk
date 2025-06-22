@@ -2,10 +2,20 @@ use crate::builder::*;
 use crate::handler::*;
 use crate::*;
 
-use std::cell::{Ref, RefCell};
+use std::cell::{Cell, Ref, RefCell};
 use std::collections::BTreeMap;
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
+
+thread_local! {
+    static HBCOUNTER: Cell<u128> = Cell::new(0);
+}
+
+pub fn get_inc_hbcounter() -> u128 {
+    let old = HBCOUNTER.get();
+    HBCOUNTER.set(old + 1);
+    old
+}
 
 // CE - call error type
 #[derive(Clone, Debug, thiserror::Error)]
@@ -32,6 +42,14 @@ pub enum HandlerBuilderError<CE> {
     Internal(#[from] CE),
 }
 
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum HBLongDataCallError<LAE, BAE> {
+    #[error("LDC: {0}")]
+    LongDataCall(#[from] LongDataCallError<LAE, BAE>),
+    #[error("RHC: {0}")]
+    RoutineCall(#[from] RoutineHandlerError<LAE, BAE>),
+}
+
 pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     pub b: Builder,
     routine_map: Rc<RefCell<BTreeMap<String, (RefCell<RoutineHandler<Label>>, RefCell<Self>)>>>,
@@ -41,6 +59,9 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     indjump_map: Rc<RefCell<BTreeMap<String, IndirectJumpHandler<Label>>>>,
     longdata_handler_map: Rc<RefCell<BTreeMap<String, RefCell<LongDataHandler<Label>>>>>,
     data_handler_map: Rc<RefCell<BTreeMap<String, DataHandler<Label>>>>,
+    // routine name of check and fix stack before call LongData.
+    ma_ldh_check_name_base: Option<Label>,
+    tb_ldh_check_name_base: Option<Label>,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
@@ -78,6 +99,30 @@ where
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            ma_ldh_check_name_base: None,
+            tb_ldh_check_name_base: None,
+            _phpi: std::marker::PhantomData,
+            _phi: std::marker::PhantomData,
+        }
+    }
+
+    pub fn new_safe_ldh(
+        b: Builder,
+        ma_return_bits: Option<usize>,
+        tb_return_bits: Option<usize>,
+        ma_ldh_check_name_base: Option<Label>,
+        tb_ldh_check_name_base: Option<Label>,
+    ) -> Self {
+        Self {
+            b,
+            routine_map: Rc::new(RefCell::new(BTreeMap::new())),
+            ma_return_bits,
+            tb_return_bits,
+            indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
+            longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            ma_ldh_check_name_base,
+            tb_ldh_check_name_base,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -92,6 +137,29 @@ where
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            ma_ldh_check_name_base: None,
+            tb_ldh_check_name_base: None,
+            _phpi: std::marker::PhantomData,
+            _phi: std::marker::PhantomData,
+        }
+    }
+
+    pub fn new_1_safe_ldh(
+        b: Builder,
+        return_bits: Option<usize>,
+        ma_ldh_check_name_base: Option<Label>,
+        tb_ldh_check_name_base: Option<Label>,
+    ) -> Self {
+        Self {
+            b,
+            routine_map: Rc::new(RefCell::new(BTreeMap::new())),
+            ma_return_bits: return_bits,
+            tb_return_bits: return_bits,
+            indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
+            longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
+            ma_ldh_check_name_base,
+            tb_ldh_check_name_base,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -106,6 +174,8 @@ where
             indjump_map: self.indjump_map.clone(),
             longdata_handler_map: self.longdata_handler_map.clone(),
             data_handler_map: self.data_handler_map.clone(),
+            ma_ldh_check_name_base: self.ma_ldh_check_name_base.clone(),
+            tb_ldh_check_name_base: self.tb_ldh_check_name_base.clone(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -1233,7 +1303,7 @@ where
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
-    Label: Clone + Debug + std::fmt::Display + From<String>,
+    Label: Clone + Debug + std::fmt::Display + From<String> + LabelJoin + DefaultSep,
     PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     MinInfRel<Label>: From<Label>,
 {
@@ -1241,9 +1311,13 @@ where
         &mut self,
         hname: &str,
     ) -> Result<
-        (&mut Builder, Ref<RefCell<LongDataHandler<Label>>>),
+        (
+            &mut Builder,
+            Ref<RefCell<LongDataHandler<Label>>>,
+            Option<Ref<RefCell<RoutineHandler<Label>>>>,
+        ),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
@@ -1252,7 +1326,43 @@ where
         if let Some(ldh) =
             Ref::filter_map(self.longdata_handler_map.borrow(), |ldhm| ldhm.get(hname)).ok()
         {
-            Ok((&mut self.b, ldh))
+            let rh = {
+                let ldh = ldh.borrow();
+                let rname = if ldh.temp_buffer() {
+                    if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
+                        let mut name = ldh_check_name_base.clone();
+                        name.label_join(&Label::default_sep());
+                        name.label_join(ldh.name());
+                        Some(name)
+                    } else {
+                        None
+                    }
+                } else {
+                    if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
+                        let mut name = ldh_check_name_base.clone();
+                        name.label_join(&Label::default_sep());
+                        name.label_join(ldh.name());
+                        Some(name)
+                    } else {
+                        None
+                    }
+                };
+                if let Some(rname) = rname {
+                    let rname = rname.to_string();
+                    if let Some(rh) = Ref::filter_map(self.routine_map.borrow(), |rm| {
+                        rm.get(&rname).map(|(rh, _)| rh)
+                    })
+                    .ok()
+                    {
+                        Some(rh)
+                    } else {
+                        return Err(HandlerBuilderError::RoutineNotFound(rname));
+                    }
+                } else {
+                    None
+                }
+            };
+            Ok((&mut self.b, ldh, rh))
         } else {
             Err(HandlerBuilderError::LongDataHandlerNotFound(
                 hname.to_string(),
@@ -1269,9 +1379,11 @@ where
             &mut Builder,
             Ref<RefCell<LongDataHandler<Label>>>,
             Ref<RefCell<LongDataHandler<Label>>>,
+            Option<Ref<RefCell<RoutineHandler<Label>>>>,
+            Option<Ref<RefCell<RoutineHandler<Label>>>>,
         ),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
@@ -1280,10 +1392,82 @@ where
         if let Some(ldh) =
             Ref::filter_map(self.longdata_handler_map.borrow(), |ldhm| ldhm.get(hname)).ok()
         {
+            let rh = {
+                let ldh = ldh.borrow();
+                let rname = if ldh.temp_buffer() {
+                    if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
+                        let mut name = ldh_check_name_base.clone();
+                        name.label_join(&Label::default_sep());
+                        name.label_join(ldh.name());
+                        Some(name)
+                    } else {
+                        None
+                    }
+                } else {
+                    if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
+                        let mut name = ldh_check_name_base.clone();
+                        name.label_join(&Label::default_sep());
+                        name.label_join(ldh.name());
+                        Some(name)
+                    } else {
+                        None
+                    }
+                };
+                if let Some(rname) = rname {
+                    let rname = rname.to_string();
+                    if let Some(rh) = Ref::filter_map(self.routine_map.borrow(), |rm| {
+                        rm.get(&rname).map(|(rh, _)| rh)
+                    })
+                    .ok()
+                    {
+                        Some(rh)
+                    } else {
+                        return Err(HandlerBuilderError::RoutineNotFound(rname));
+                    }
+                } else {
+                    None
+                }
+            };
             if let Some(ldh2) =
                 Ref::filter_map(self.longdata_handler_map.borrow(), |ldhm| ldhm.get(hname2)).ok()
             {
-                Ok((&mut self.b, ldh, ldh2))
+                let rh2 = {
+                    let ldh = ldh2.borrow();
+                    let rname = if ldh.temp_buffer() {
+                        if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
+                            let mut name = ldh_check_name_base.clone();
+                            name.label_join(&Label::default_sep());
+                            name.label_join(ldh.name());
+                            Some(name)
+                        } else {
+                            None
+                        }
+                    } else {
+                        if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
+                            let mut name = ldh_check_name_base.clone();
+                            name.label_join(&Label::default_sep());
+                            name.label_join(ldh.name());
+                            Some(name)
+                        } else {
+                            None
+                        }
+                    };
+                    if let Some(rname) = rname {
+                        let rname = rname.to_string();
+                        if let Some(rh) = Ref::filter_map(self.routine_map.borrow(), |rm| {
+                            rm.get(&rname).map(|(rh, _)| rh)
+                        })
+                        .ok()
+                        {
+                            Some(rh)
+                        } else {
+                            return Err(HandlerBuilderError::RoutineNotFound(rname));
+                        }
+                    } else {
+                        None
+                    }
+                };
+                Ok((&mut self.b, ldh, ldh2, rh, rh2))
             } else {
                 Err(HandlerBuilderError::LongDataHandlerNotFound(
                     hname2.to_string(),
@@ -1304,16 +1488,25 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     > {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call_01(b, data, func)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+        let (b, ldh, rh) = self.ldh_mut_helper(hname)?;
+        if let Some(rh) = rh {
+            // call with check
+            try_routine_call_01(rh.deref().borrow_mut().deref_mut(), b, func)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            ldh.borrow_mut()
+                .try_call_01(b, data, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        } else {
+            ldh.borrow_mut()
+                .try_call_01(b, data, func)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
     pub fn try_ld_call(
         &mut self,
@@ -1324,16 +1517,25 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     > {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call(b, data, func_fr0, func_fr1)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+        let (b, ldh, rh) = self.ldh_mut_helper(hname)?;
+        if let Some(rh) = rh {
+            // call with check
+            try_routine_call(rh.deref().borrow_mut().deref_mut(), b, func_fr0, func_fr1)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            ldh.borrow_mut()
+                .try_call_01(b, data, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        } else {
+            ldh.borrow_mut()
+                .try_call(b, data, func_fr0, func_fr1)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
 
     pub fn try_ld_call_fr0_01<IntoRel>(
@@ -1345,20 +1547,30 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call_fr0_01(b, data, func, rel)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+        let (b, ldh, rh) = self.ldh_mut_helper(hname)?;
+        if let Some(rh) = rh {
+            // call with check
+            try_routine_call_fr0_01(rh.deref().borrow_mut().deref_mut(), b, func, rel)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            ldh.borrow_mut()
+                .try_call_01(b, data, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        } else {
+            ldh.borrow_mut()
+                .try_call_fr0_01(b, data, func, rel)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
     pub fn try_ld_call_fr0<IntoRel>(
         &mut self,
@@ -1370,20 +1582,36 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call_fr0(b, data, func_fr0, func_fr1, rel)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+        let (b, ldh, rh) = self.ldh_mut_helper(hname)?;
+        if let Some(rh) = rh {
+            // call with check
+            try_routine_call_fr0(
+                rh.deref().borrow_mut().deref_mut(),
+                b,
+                func_fr0,
+                func_fr1,
+                rel,
+            )
+            .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            ldh.borrow_mut()
+                .try_call_01(b, data, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        } else {
+            ldh.borrow_mut()
+                .try_call_fr0(b, data, func_fr0, func_fr1, rel)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
 
     pub fn try_ld_call_fr1_01<IntoRel>(
@@ -1395,20 +1623,30 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call_fr1_01(b, data, func, rel)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+        let (b, ldh, rh) = self.ldh_mut_helper(hname)?;
+        if let Some(rh) = rh {
+            // call with check
+            try_routine_call_fr1_01(rh.deref().borrow_mut().deref_mut(), b, func, rel)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            ldh.borrow_mut()
+                .try_call_01(b, data, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        } else {
+            ldh.borrow_mut()
+                .try_call_fr1_01(b, data, func, rel)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
     pub fn try_ld_call_fr1<IntoRel>(
         &mut self,
@@ -1420,20 +1658,36 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
     >
     where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
         MinInfRel<Label>: From<IntoRel>,
     {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call_fr1(b, data, func_fr0, func_fr1, rel)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+        let (b, ldh, rh) = self.ldh_mut_helper(hname)?;
+        if let Some(rh) = rh {
+            // call with check
+            try_routine_call_fr1(
+                rh.deref().borrow_mut().deref_mut(),
+                b,
+                func_fr0,
+                func_fr1,
+                rel,
+            )
+            .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            ldh.borrow_mut()
+                .try_call_01(b, data, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        } else {
+            ldh.borrow_mut()
+                .try_call_fr1(b, data, func_fr0, func_fr1, rel)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
 
     pub fn try_ld_call_2_01(
@@ -1445,16 +1699,16 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
-    > {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call_2_01(b, data_fr0, data_fr1, func)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+    >
+    where
+        Label: PartialEq + Eq + Ord,
+    {
+        self.try_ld_call_2(hname, data_fr0, data_fr1, func, func)
     }
     pub fn try_ld_call_2(
         &mut self,
@@ -1466,16 +1720,58 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
-    > {
-        let (b, ldh) = self.ldh_mut_helper(hname)?;
-        ldh.borrow_mut()
-            .try_call_2(b, data_fr0, data_fr1, func_fr0, func_fr1)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+    >
+    where
+        Label: PartialEq + Eq + Ord,
+    {
+        let (b, ldh, rh) = self.ldh_mut_helper(hname)?;
+        if let Some(rh) = rh {
+            // call with check
+            let label = format!("__lltk_hb_anon_{}__", get_inc_hbcounter());
+            let mut l = LocalLabels::<'_, Builder, Label>::new(b, label.into());
+            let j0 = l.t("j0".to_string()).to_string();
+            let j1 = l.t("j1".to_string()).to_string();
+            let j2 = l.t("j2".to_string()).to_string();
+            try_routine_call_jumps(
+                rh.deref().borrow_mut().deref_mut(),
+                l.b,
+                func_fr0,
+                func_fr1,
+                j0,
+                j1,
+            )
+            .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            l.try_add_label("j0".to_string()).map_err(|e| {
+                HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
+                    RoutineHandlerError::LabelError("internal".to_string(), e),
+                ))
+            })?;
+            ldh.borrow_mut()
+                .try_call_01_jump(l.b, data_fr0, MINF_MR, j2)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            l.try_add_label("j0".to_string()).map_err(|e| {
+                HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
+                    RoutineHandlerError::LabelError("internal".to_string(), e),
+                ))
+            })?;
+            ldh.borrow_mut()
+                .try_call_01(l.b, data_fr1, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            l.try_add_label("j2".to_string()).map_err(|e| {
+                HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
+                    RoutineHandlerError::LabelError("internal".to_string(), e),
+                ))
+            })
+        } else {
+            ldh.borrow_mut()
+                .try_call_2(b, data_fr0, data_fr1, func_fr0, func_fr1)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
 
     pub fn try_ld_call_2x_01(
@@ -1488,16 +1784,17 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
-    > {
-        let (b, ldh, ldh2) = self.ldh2_mut_helper(hname, hname2)?;
-        ldh.borrow_mut()
-            .try_call_2x_01(&mut ldh2.borrow_mut(), b, data_fr0, data_fr1, func)
-            .map_err(|e| HandlerBuilderError::Internal(e))
+    >
+    where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, Label)>,
+        Label: PartialEq + Eq + Ord,
+    {
+        self.try_ld_call_2x(hname, hname2, data_fr0, data_fr1, func, func)
     }
     pub fn try_ld_call_2x(
         &mut self,
@@ -1510,30 +1807,96 @@ where
     ) -> Result<
         (),
         HandlerBuilderError<
-            LongDataCallError<
+            HBLongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
                 <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
             >,
         >,
-    > {
-        let (b, ldh, ldh2) = self.ldh2_mut_helper(hname, hname2)?;
-        ldh.borrow_mut()
-            .try_call_2x(
-                &mut ldh2.borrow_mut(),
-                b,
-                data_fr0,
-                data_fr1,
-                func_fr0,
-                func_fr1,
-            )
-            .map_err(|e| HandlerBuilderError::Internal(e))
+    >
+    where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, Label)>,
+        Label: PartialEq + Eq + Ord,
+    {
+        let (b, ldh, ldh2, rh, rh2) = self.ldh2_mut_helper(hname, hname2)?;
+        if rh.is_some() || rh2.is_some() {
+            // call with check
+            let label = format!("__lltk_hb_anon_{}__", get_inc_hbcounter());
+            let mut l = LocalLabels::<'_, Builder, Label>::new(b, label.into());
+            let j0 = l.t("j0".to_string()).to_string();
+            let j1 = l.t("j1".to_string()).to_string();
+            let j2 = l.t("j2".to_string()).to_string();
+            if let Some(rh) = rh {
+                if let Some(rh2) = rh2 {
+                    try_routine_call_2_jumps(
+                        rh.deref().borrow_mut().deref_mut(),
+                        rh2.deref().borrow_mut().deref_mut(),
+                        l.b,
+                        func_fr0,
+                        func_fr1,
+                        j0,
+                        j1,
+                    )
+                    .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+                } else {
+                    try_routine_call_fr0(
+                        rh.deref().borrow_mut().deref_mut(),
+                        l.b,
+                        func_fr0,
+                        func_fr1,
+                        j1.into(),
+                    )
+                    .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+                }
+            } else if let Some(rh2) = rh2 {
+                try_routine_call_fr1(
+                    rh2.deref().borrow_mut().deref_mut(),
+                    l.b,
+                    func_fr0,
+                    func_fr1,
+                    j0.into(),
+                )
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            }
+            l.try_add_label("j0".to_string()).map_err(|e| {
+                HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
+                    RoutineHandlerError::LabelError("internal".to_string(), e),
+                ))
+            })?;
+            ldh.borrow_mut()
+                .try_call_01_jump(l.b, data_fr0, MINF_MR, j2)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            l.try_add_label("j0".to_string()).map_err(|e| {
+                HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
+                    RoutineHandlerError::LabelError("internal".to_string(), e),
+                ))
+            })?;
+            ldh2.borrow_mut()
+                .try_call_01(l.b, data_fr1, MINF_MR)
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
+            l.try_add_label("j2".to_string()).map_err(|e| {
+                HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
+                    RoutineHandlerError::LabelError("internal".to_string(), e),
+                ))
+            })
+        } else {
+            ldh.borrow_mut()
+                .try_call_2x(
+                    &mut ldh2.borrow_mut(),
+                    b,
+                    data_fr0,
+                    data_fr1,
+                    func_fr0,
+                    func_fr1,
+                )
+                .map_err(|e| HandlerBuilderError::Internal(e.into()))
+        }
     }
 }
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
     Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
-    Label: Clone + Debug + std::fmt::Display + From<String>,
+    Label: Clone + Debug + std::fmt::Display + From<String> + LabelJoin + DefaultSep,
     PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     MinInfRel<Label>: From<Label>,
     <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
@@ -1559,6 +1922,7 @@ where
         func: MinInfFunc,
         rel: IntoRel,
     ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
@@ -1572,6 +1936,7 @@ where
         func_fr1: MinInfFunc,
         rel: IntoRel,
     ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, IntoRel)>,
         MinInfRel<Label>: From<IntoRel>,
     {
@@ -1586,6 +1951,7 @@ where
         func: MinInfFunc,
         rel: IntoRel,
     ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
         MinInfRel<Label>: From<IntoRel>,
     {
@@ -1599,6 +1965,7 @@ where
         func_fr1: MinInfFunc,
         rel: IntoRel,
     ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
         PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, MinInfRel<Label>)>,
         MinInfRel<Label>: From<IntoRel>,
     {
@@ -1612,7 +1979,9 @@ where
         data_fr0: (&[u8], u8, u8),
         data_fr1: (&[u8], u8, u8),
         func: MinInfFunc,
-    ) {
+    ) where
+        Label: PartialEq + Eq + Ord,
+    {
         self.try_ld_call_2_01(hname, data_fr0, data_fr1, func)
             .unwrap();
     }
@@ -1623,7 +1992,9 @@ where
         data_fr1: (&[u8], u8, u8),
         func_fr0: MinInfFunc,
         func_fr1: MinInfFunc,
-    ) {
+    ) where
+        Label: PartialEq + Eq + Ord,
+    {
         self.try_ld_call_2(hname, data_fr0, data_fr1, func_fr0, func_fr1)
             .unwrap();
     }
@@ -1635,7 +2006,10 @@ where
         data_fr0: (&[u8], u8, u8),
         data_fr1: (&[u8], u8, u8),
         func: MinInfFunc,
-    ) {
+    ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, Label)>,
+        Label: PartialEq + Eq + Ord,
+    {
         self.try_ld_call_2x_01(hname, hname2, data_fr0, data_fr1, func)
             .unwrap();
     }
@@ -1647,7 +2021,10 @@ where
         data_fr1: (&[u8], u8, u8),
         func_fr0: MinInfFunc,
         func_fr1: MinInfFunc,
-    ) {
+    ) where
+        PutInstr: From<(MinInfFunc, MinInfFunc, Label, Label)>,
+        Label: PartialEq + Eq + Ord,
+    {
         self.try_ld_call_2x(hname, hname2, data_fr0, data_fr1, func_fr0, func_fr1)
             .unwrap();
     }
@@ -1713,8 +2090,7 @@ pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5, E6> {
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
     for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<String>,
-    Label: std::fmt::Display,
+    Label: Clone + From<String> + std::fmt::Display + LabelJoin,
     MinInfRel<Label>: From<Label>,
     Builder: MinInfToCodeTrait<Label, MinInfInstr>
         + MinInfBuilderTrait<Label, PutInstr>
@@ -1764,12 +2140,30 @@ where
                 .try_install(None, &mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::IndJumpHandler(e))?;
         }
-        for (_, longdata_handler) in self.longdata_handler_map.take() {
+        let mut ld_max_ret_bits_map = BTreeMap::new();
+        for (ldh_name, longdata_handler) in self.longdata_handler_map.take() {
             let longdata_handler = longdata_handler.into_inner();
-            longdata_handler
+            let ldh_tb = longdata_handler.temp_buffer();
+            let max_ret_bits = longdata_handler
                 .try_install(&mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::LongDataHandler(e))?;
+            ld_max_ret_bits_map.insert(ldh_name, (max_ret_bits, ldh_tb));
         }
+        // if let Some(ma_ldh_check_name_base) = self.ma_ldh_check_name_base {
+        //     for (ldh_name, (max_ret_bits, tb)) in
+        //         ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| !*tb)
+        //     {
+        //         // create routine
+        //         let check_fix_ldh_name = ma_ldh_check_name_base.label_join();
+        //     }
+        // }
+        // if let Some(tb_ldh_check_name_base) = self.tb_ldh_check_name_base {
+        //     for (ldh_name, (max_ret_bits, tb)) in
+        //         ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| *tb)
+        //     {
+        //         // create routine
+        //     }
+        // }
         for (_, data_handler) in self.data_handler_map.take() {
             data_handler
                 .try_install(&mut self.b)

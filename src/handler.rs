@@ -626,6 +626,69 @@ where
     Ok(())
 }
 
+//
+
+pub fn try_routine_call_01_jumps<Builder, Label, Instr, L, L2>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+    label_fr0: L,
+    label_fr1: L2,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String> + From<L> + From<L2>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    try_routine_call_jumps(rh, builder, func, func, label_fr0, label_fr1)
+}
+
+pub fn try_routine_call_jumps<Builder, Label, Instr, L, L2>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+    label_fr0: L,
+    label_fr1: L2,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String> + From<L> + From<L2>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    let ret0_label = format!("{}_after_ret_{}", rh.name, rh.label_map.len());
+    rh.add_label(&ret0_label, label_fr0);
+    let ret1_label = format!("{}_after_ret_{}", rh.name, rh.label_map.len());
+    rh.add_label(&ret1_label, label_fr1);
+    rh.b_instr(
+        builder,
+        (
+            func_fr0,
+            func_fr1,
+            rh.jump_to_call(&ret0_label).into(),
+            rh.jump_to_call(&ret1_label).into(),
+        )
+            .into(),
+    )?;
+    Ok(())
+}
+
+//
+
 pub fn try_routine_call_fr0_01<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -782,6 +845,69 @@ where
     )?;
     rh_fr0.b_label(builder, ret_label_fr0.clone())?;
     rh_fr1.b_label(builder, ret_label_fr1.clone())?;
+    Ok(())
+}
+
+//
+
+pub fn try_routine_call_2_01_jumps<Builder, Label, Instr, L, L2>(
+    rh_fr0: &mut RoutineHandler<Label>,
+    rh_fr1: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+    jump_fr0: L,
+    jump_fr1: L2,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String> + From<String> + From<L> + From<L2>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    try_routine_call_2_jumps(rh_fr0, rh_fr1, builder, func, func, jump_fr0, jump_fr1)
+}
+
+pub fn try_routine_call_2_jumps<Builder, Label, Instr, L, L2>(
+    rh_fr0: &mut RoutineHandler<Label>,
+    rh_fr1: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+    jump_fr0: L,
+    jump_fr1: L2,
+) -> Result<
+    (),
+    RoutineHandlerError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+    >,
+>
+where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String> + From<L> + From<L2>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+{
+    let ret_label_fr0 = format!("{}_after_ret_{}", rh_fr0.name, rh_fr0.label_map.len());
+    let ret_label_fr1 = format!("{}_after_ret_{}", rh_fr1.name, rh_fr1.label_map.len());
+    rh_fr0.add_label(&ret_label_fr0, jump_fr0);
+    rh_fr1.add_label(&ret_label_fr1, jump_fr1);
+    rh_fr0.b_instr(
+        builder,
+        (
+            func_fr0,
+            func_fr1,
+            rh_fr0.jump_to_call(&ret_label_fr0).into(),
+            rh_fr1.jump_to_call(&ret_label_fr1).into(),
+        )
+            .into(),
+    )?;
     Ok(())
 }
 
@@ -2130,6 +2256,55 @@ where
         self.b_label(builder, nextl)?;
         Ok(())
     }
+
+    // xxx
+    pub fn try_call_01_jump<Builder, Instr, L>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        jump: L,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        Label: From<L>,
+    {
+        self.try_call_jump(builder, data, func, func, jump)
+    }
+
+    pub fn try_call_jump<Builder, Instr, L>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        jump: L,
+    ) -> Result<
+        (),
+        LongDataCallError<
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
+        >,
+    >
+    where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        Label: From<L>,
+    {
+        let l = self
+            .try_add_data(data, jump)
+            .map_err(|e| LongDataCallError::Set(self.name.clone().to_string(), e))?;
+        self.b_instr(builder, (func_fr0, func_fr1, l.clone().into(), l.into()))?;
+        Ok(())
+    }
+    // xxx
 
     pub fn try_call_fr0_01<Builder, Instr, IntoRel>(
         &mut self,

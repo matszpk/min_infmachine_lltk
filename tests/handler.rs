@@ -1925,7 +1925,7 @@ fn test_multi_long_data_handler_max_ret_bits() {
                         ),
                     ],
                     4,
-                )
+                ),
             ] {
                 assert_eq!(
                     exp_max_ret_bits,
