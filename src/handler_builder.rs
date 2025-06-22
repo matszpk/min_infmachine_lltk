@@ -2117,7 +2117,11 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5, E6> {
+pub enum HandlerBuilderToCodeError<LAE, BAE, E1, E2, E3, E4, E5, E6, E7> {
+    #[error("LabelError: {0}")]
+    LabelError(LAE),
+    #[error("BuildError: {0}")]
+    BuildError(BAE),
     #[error("ToCode: {0}")]
     ToCode(E1),
     #[error("RH: {0}")]
@@ -2130,6 +2134,8 @@ pub enum HandlerBuilderToCodeError<E1, E2, E3, E4, E5, E6> {
     DataHandler(E5),
     #[error("Join {0}: {1}")]
     Join(String, E6),
+    #[error("CallError: {0}")]
+    CallError(E7),
 }
 
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
@@ -2146,6 +2152,8 @@ where
     Builder: MinInfJoinTrait,
 {
     type Error = HandlerBuilderToCodeError<
+        <Builder as MinInfLabelTrait<Label>>::Error,
+        <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
         <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
         RoutineHandlerError<
             <Builder as MinInfLabelTrait<Label>>::Error,
@@ -2164,6 +2172,12 @@ where
             <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
         >,
         <Builder as MinInfJoinTrait>::Error,
+        HandlerBuilderError<
+            RoutineHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
     >;
 
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
@@ -2217,19 +2231,27 @@ where
                         std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
                     let (_, rb, ret) = &mut rbs[pos];
                     let mut rb = rb.borrow_mut();
-                    rb.try_add_label(rname_s.clone());
-                    rb.i((MINF_MARW0, MINF_MARW0, 1isize.into(), 1isize.into()));
-                    rb.i((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()));
+                    rb.try_add_label(rname_s.clone())
+                        .map_err(|e| HandlerBuilderToCodeError::LabelError(e))?;
+                    rb.try_add_instr((MINF_MARW0, MINF_MARW0, 1isize.into(), 1isize.into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                    rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     for b in 0..check_bits_bits {
                         let drw = minf_marw(((check_bits >> b) & 1) != 0);
-                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
-                        rb.i((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()));
+                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                        rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                         // put 0 or 1 if end of number
                         let drw = minf_marw(b + 1 >= check_bits_bits);
-                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
-                        rb.i((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()));
+                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                        rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     }
-                    self.call_01(&rname_s, MINF_MR);
+                    self.try_call_01(&rname_s, MINF_MR)
+                        .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
                     rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
                 }
                 // LocalLabels
@@ -2256,20 +2278,29 @@ where
                         std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
                     let (_, rb, ret) = &mut rbs[pos];
                     let mut rb = rb.borrow_mut();
-                    rb.try_add_label(rname_s.clone());
-                    rb.i((MINF_TBRW0, MINF_TBRW0, 1isize.into(), 1isize.into()));
-                    rb.i((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()));
+                    rb.try_add_label(rname_s.clone())
+                        .map_err(|e| HandlerBuilderToCodeError::LabelError(e))?;
+                    rb.try_add_instr((MINF_TBRW0, MINF_TBRW0, 1isize.into(), 1isize.into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                    rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     for b in 0..check_bits_bits {
                         let drw = minf_tbrw(((check_bits >> b) & 1) != 0);
-                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
-                        rb.i((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()));
+                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                        rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                         // put 0 or 1 if end of number
                         let drw = minf_tbrw(b + 1 >= check_bits_bits);
-                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
-                        rb.i((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()));
+                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                        rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
+                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     }
-                    self.call_01(&rname_s, MINF_MR);
-                    rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
+                    self.try_call_01(&rname_s, MINF_MR)
+                        .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                    rb.try_add_instr((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                 }
                 // LocalLabels
             }
