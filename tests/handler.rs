@@ -1608,7 +1608,7 @@ fn gen_multi_long_data_handler_run_test(
     temp_buffer: bool,
     per_bits: usize,
     datas: &[(&[u8], u8, u8)],
-) -> MinInfMachine<usize> {
+) -> (MinInfMachine<usize>, usize) {
     let mut builder = MISimpleBuilder::new();
     let mut ldh = LongDataHandler::new("test1", temp_buffer, per_bits);
     for (i, data) in datas.into_iter().enumerate() {
@@ -1625,7 +1625,7 @@ fn gen_multi_long_data_handler_run_test(
         }
     }
     builder.i(MINF_STOP);
-    ldh.install(&mut builder);
+    let max_ret_bits = ldh.install(&mut builder);
     let (code, _) = builder.try_to_code().unwrap();
     // let (code, labels) = builder.try_to_code().unwrap();
     // for (i, c) in code.iter().enumerate() {
@@ -1635,7 +1635,7 @@ fn gen_multi_long_data_handler_run_test(
     //     println!("{}: {}", l, p);
     // }
     let tbl = to_table(code);
-    MinInfMachine::new_with_table(tbl).unwrap()
+    (MinInfMachine::new_with_table(tbl).unwrap(), max_ret_bits)
 }
 
 fn run_multi_long_data_handler_run_test(
@@ -1644,7 +1644,7 @@ fn run_multi_long_data_handler_run_test(
     datas: Vec<(&[u8], u8, u8)>,
 ) {
     println!("Test: {} {} {:x?}", temp_buffer, per_bits, &datas);
-    let mut machine = gen_multi_long_data_handler_run_test(temp_buffer, per_bits, &datas);
+    let mut machine = gen_multi_long_data_handler_run_test(temp_buffer, per_bits, &datas).0;
     machine.execute();
     let (res_data_pos, res_data, stack_pos, stack) = if temp_buffer {
         (
@@ -1865,6 +1865,25 @@ fn test_multi_long_data_handler_run() {
         }
     }
 }
+
+// #[test]
+// fn test_multi_long_data_handler_max_ret_bits() {
+//     for temp_buffer in [false, true] {
+//         for per_bits in 1..=5 {
+//             for datas in [
+//                 vec![(&[0xda][..], 0, 0), (&[0xdc][..], 0, 0)],
+//                 vec![(&[0xda][..], 0, 0), (&[0xda][..], 0, 0)],
+//                 vec![
+//                     (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
+//                     (&[0xdb, 0x7e, 0x42, 0x3f][..], 0, 0),
+//                 ],
+//                 vec![
+//                     (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
+//                     (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
+//                 ],
+//         }
+//     }
+// }
 
 #[test]
 fn test_long_data_handler_calls() {

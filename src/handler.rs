@@ -2033,10 +2033,12 @@ where
         // calculate maximala return bits for call
         let mut max_ret_bits = 0;
         for key in chunk_keys {
-            max_ret_bits = std::cmp::max(
-                max_ret_bits,
-                Self::calc_chunk_ret_bits(&mut chunk_ret_bits, key, false),
+            let chunk_max_ret_bits = Self::calc_chunk_ret_bits(&mut chunk_ret_bits, key, false);
+            println!(
+                "chunk_max_ret_bits: ({}, {}) {}",
+                key.0, key.1, chunk_max_ret_bits
             );
+            max_ret_bits = std::cmp::max(max_ret_bits, chunk_max_ret_bits);
         }
         //
         let mut last_chunks = BTreeMap::new();
@@ -2049,18 +2051,18 @@ where
                 self.gen_data_code(builder, key.0 as u64, key.1, Some(jump))?;
             }
         }
-        // println!("max_ret_bits: {}", max_ret_bits);
+        println!("max_ret_bits: {}", max_ret_bits);
         Ok(max_ret_bits)
     }
 
-    pub fn install<Builder, Instr>(self, builder: &mut Builder)
+    pub fn install<Builder, Instr>(self, builder: &mut Builder) -> usize
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install(builder).unwrap();
+        self.try_install(builder).unwrap()
     }
 }
 
