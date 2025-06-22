@@ -1043,6 +1043,41 @@ pub fn routine_call_2<Builder, Label, Instr>(
     try_routine_call_2(rh_fr0, rh_fr1, builder, func_fr0, func_fr1).unwrap();
 }
 
+pub fn routine_call_01_jumps<Builder, Label, Instr, L, L2>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func: MinInfFunc,
+    label_fr0: L,
+    label_fr1: L2,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String> + From<L> + From<L2>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_01_jumps(rh, builder, func, label_fr0, label_fr1).unwrap()
+}
+
+pub fn routine_call_jumps<Builder, Label, Instr, L, L2>(
+    rh: &mut RoutineHandler<Label>,
+    builder: &mut Builder,
+    func_fr0: MinInfFunc,
+    func_fr1: MinInfFunc,
+    label_fr0: L,
+    label_fr1: L2,
+) where
+    Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+    Label: Clone + std::fmt::Display + From<String> + From<L> + From<L2>,
+    Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+    MinInfRel<Label>: From<Label>,
+    <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+{
+    try_routine_call_jumps(rh, builder, func_fr0, func_fr1, label_fr0, label_fr1).unwrap()
+}
+
 // DataHandler - handler that put data make jump to specified place.
 
 #[derive(Clone, Debug, thiserror::Error)]
@@ -2670,6 +2705,40 @@ where
     {
         self.try_call_2x(ldh2, builder, data_fr0, data_fr1, func_fr0, func_fr1)
             .unwrap();
+    }
+
+    pub fn call_01_jump<Builder, Instr, L>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func: MinInfFunc,
+        jump: L,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        Label: From<L>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_01_jump(builder, data, func, jump).unwrap()
+    }
+
+    pub fn call_jump<Builder, Instr, L>(
+        &mut self,
+        builder: &mut Builder,
+        data: (&[u8], u8, u8),
+        func_fr0: MinInfFunc,
+        func_fr1: MinInfFunc,
+        jump: L,
+    ) where
+        Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
+        Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+        Label: From<L>,
+        <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+    {
+        self.try_call_jump(builder, data, func_fr0, func_fr1, jump)
+            .unwrap()
     }
 }
 
