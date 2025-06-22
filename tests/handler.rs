@@ -1898,6 +1898,34 @@ fn test_multi_long_data_handler_max_ret_bits() {
                     ],
                     3,
                 ),
+                (
+                    vec![
+                        (&[0x01, 0x23, 0x3b, 0x51, 0x89, 0xab, 0xcd, 0xef][..], 0, 0),
+                        (&[0x8c, 0x04, 0x9d, 0x15, 0xae, 0x26, 0xbf, 0x37][..], 0, 0),
+                        (&[0x21, 0x53, 0xca, 0x2a, 0x3b, 0x51, 0xb1, 0xc3][..], 0, 0),
+                    ],
+                    4,
+                ),
+                (
+                    vec![
+                        (
+                            &[0x61, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0xa1, 0xb6][..],
+                            0x1e,
+                            7,
+                        ),
+                        (
+                            &[0x61, 0x23, 0x67, 0x45, 0x89, 0xbb, 0xcd, 0xff, 0x23, 0xb5][..],
+                            0x7a,
+                            7,
+                        ),
+                        (
+                            &[0xda, 0xca, 0xff, 0xeb, 0xda, 0xdb, 0x89, 0xc3, 0xa2, 0xab][..],
+                            0x5c,
+                            7,
+                        ),
+                    ],
+                    4,
+                )
             ] {
                 assert_eq!(
                     exp_max_ret_bits,
