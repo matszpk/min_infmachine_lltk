@@ -291,12 +291,14 @@ where
     // Return id used to determine return state will be stored before
     // current positon of MA/TB. Return id will be read in forward/backward direction.
     // After reading return id MA/TB will be after return_address.
+    //
+    // Returns final return_bits
     pub fn try_install<Builder, Instr>(
         self,
         return_bits: Option<usize>,
         builder: &mut Builder,
     ) -> Result<
-        (),
+        usize,
         RoutineHandlerError<
             <Builder as MinInfLabelTrait<Label>>::Error,
             <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
@@ -320,16 +322,17 @@ where
         }
         self.try_install_put_return(return_bits, builder)?;
         self.try_install_return_return(return_bits, builder)
+            .map(|_| return_bits)
     }
 
-    pub fn install<Builder, Instr>(self, return_bits: Option<usize>, builder: &mut Builder)
+    pub fn install<Builder, Instr>(self, return_bits: Option<usize>, builder: &mut Builder) -> usize
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install(return_bits, builder).unwrap();
+        self.try_install(return_bits, builder).unwrap()
     }
 
     #[inline]
@@ -1304,12 +1307,13 @@ where
             .map_err(|e| IndirectJumpHandlerError::BuilderError(self.name.to_string(), e))
     }
 
+    // Returns final jump_bits
     pub fn try_install<Builder, Instr>(
         self,
         jump_bits: Option<usize>,
         builder: &mut Builder,
     ) -> Result<
-        (),
+        usize,
         IndirectJumpHandlerError<
             <Builder as MinInfLabelTrait<Label>>::Error,
             <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
@@ -1349,7 +1353,7 @@ where
                     self.labels[0].clone().into(),
                 ),
             )?;
-            return Ok(());
+            return Ok(jump_bits);
         }
         let (xxr, xxb, xxrf) = if self.temp_buffer {
             (
@@ -1466,10 +1470,10 @@ where
                 }
             }
         }
-        Ok(())
+        Ok(jump_bits)
     }
 
-    pub fn install<Builder, Instr>(self, jump_bits: Option<usize>, builder: &mut Builder)
+    pub fn install<Builder, Instr>(self, jump_bits: Option<usize>, builder: &mut Builder) -> usize
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
@@ -1477,7 +1481,7 @@ where
         <Builder as MinInfLabelTrait<Label>>::Error: Debug,
         <Builder as MinInfBuilderTrait<Label, Instr>>::Error: Debug,
     {
-        self.try_install(jump_bits, builder).unwrap();
+        self.try_install(jump_bits, builder).unwrap()
     }
 }
 
@@ -1934,11 +1938,56 @@ where
         Ok(())
     }
 
+    fn calc_chunk_ret_bits(
+        map: &mut BTreeMap<(u64, u8), (usize, Option<usize>)>,
+        (data, bits): (u64, u8),
+        inside: bool,
+    ) -> usize {
+        if inside && bits < 4 {
+            return 0;
+        }
+        let (ret_bits, all_ret_bits) = *map.get(&(data, bits)).unwrap();
+        if let Some(all_ret_bits) = all_ret_bits {
+            return all_ret_bits;
+        }
+        let all_ret_bits = if bits >= 4 {
+            if bits.count_ones() == 1 {
+                if bits > 4 {
+                    let data_l = data & ((1 << (bits >> 1)) - 1);
+                    let data_h = data >> (bits >> 1);
+                    ret_bits
+                        + std::cmp::max(
+                            Self::calc_chunk_ret_bits(map, (data_l, bits >> 1), true),
+                            Self::calc_chunk_ret_bits(map, (data_h, bits >> 1), true),
+                        )
+                } else {
+                    ret_bits
+                }
+            } else {
+                let bits_last_pos = u8::BITS - bits.leading_zeros() - 1;
+                let l_bits = 1 << bits_last_pos;
+                let h_bits = bits - l_bits;
+                let data_l = data & ((1 << l_bits) - 1);
+                let data_h = data >> l_bits;
+                ret_bits
+                    + std::cmp::max(
+                        Self::calc_chunk_ret_bits(map, (data_l, l_bits), true),
+                        Self::calc_chunk_ret_bits(map, (data_h, h_bits), true),
+                    )
+            }
+        } else {
+            ret_bits
+        };
+        map.insert((data, bits), (ret_bits, Some(all_ret_bits)));
+        all_ret_bits
+    }
+
+    // Returns maximal return bits to call any long data.
     pub fn try_install<Builder, Instr>(
         mut self,
         builder: &mut Builder,
     ) -> Result<
-        (),
+        usize,
         LongDataHandlerError<
             <Builder as MinInfLabelTrait<Label>>::Error,
             <Builder as MinInfBuilderTrait<Label, Instr>>::Error,
@@ -1948,6 +1997,8 @@ where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
         Instr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     {
+        let mut chunk_ret_bits = BTreeMap::<(u64, u8), (usize, Option<usize>)>::new();
+        let chunk_keys = self.chunks.keys().copied().collect::<Vec<_>>();
         let mut chunks = BTreeMap::new();
         std::mem::swap(&mut chunks, &mut self.chunks);
         for (key, rh) in chunks {
@@ -1974,9 +2025,20 @@ where
                     Some(rh.jump_to_return()),
                 )?;
             }
-            rh.try_install(None, builder)
+            let ret_bits = rh
+                .try_install(None, builder)
                 .map_err(|x| LongDataHandlerError::RoutineHandlerError(self.name.to_string(), x))?;
+            chunk_ret_bits.insert(key, (ret_bits, None));
         }
+        // calculate maximala return bits for call
+        let mut max_ret_bits = 0;
+        for key in chunk_keys {
+            max_ret_bits = std::cmp::max(
+                max_ret_bits,
+                Self::calc_chunk_ret_bits(&mut chunk_ret_bits, key, false),
+            );
+        }
+        //
         let mut last_chunks = BTreeMap::new();
         std::mem::swap(&mut last_chunks, &mut self.last_chunks);
         for (key, list) in last_chunks {
@@ -1987,7 +2049,8 @@ where
                 self.gen_data_code(builder, key.0 as u64, key.1, Some(jump))?;
             }
         }
-        Ok(())
+        // println!("max_ret_bits: {}", max_ret_bits);
+        Ok(max_ret_bits)
     }
 
     pub fn install<Builder, Instr>(self, builder: &mut Builder)
