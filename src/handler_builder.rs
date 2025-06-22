@@ -2220,10 +2220,12 @@ where
                     rb.try_add_label(rname_s.clone());
                     for b in 0..check_bits_bits {
                         let drw = minf_marw(((check_bits >> b) & 1) != 0);
-                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
+                        rb.i((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()));
                         // put 0 or 1 if end of number
                         let drw = minf_marw(b + 1 >= check_bits_bits);
-                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
+                        rb.i((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()));
                     }
                     self.call_01(&rname_s, MINF_MR);
                     rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
@@ -2255,10 +2257,12 @@ where
                     rb.try_add_label(rname_s.clone());
                     for b in 0..check_bits_bits {
                         let drw = minf_tbrw(((check_bits >> b) & 1) != 0);
-                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
+                        rb.i((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()));
                         // put 0 or 1 if end of number
                         let drw = minf_tbrw(b + 1 >= check_bits_bits);
-                        rb.i((drw, drw, ret.clone().into(), ret.clone().into()));
+                        rb.i((drw, drw, 1isize.into(), 1isize.into()));
+                        rb.i((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()));
                     }
                     self.call_01(&rname_s, MINF_MR);
                     rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
