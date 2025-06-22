@@ -1754,7 +1754,7 @@ where
             ldh.borrow_mut()
                 .try_call_01_jump(l.b, data_fr0, MINF_MR, j2)
                 .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
-            l.try_add_label("j0".to_string()).map_err(|e| {
+            l.try_add_label("j1".to_string()).map_err(|e| {
                 HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
                     RoutineHandlerError::LabelError("internal".to_string(), e),
                 ))
@@ -1865,7 +1865,7 @@ where
             ldh.borrow_mut()
                 .try_call_01_jump(l.b, data_fr0, MINF_MR, j2)
                 .map_err(|e| HandlerBuilderError::Internal(e.into()))?;
-            l.try_add_label("j0".to_string()).map_err(|e| {
+            l.try_add_label("j1".to_string()).map_err(|e| {
                 HandlerBuilderError::Internal(HBLongDataCallError::RoutineCall(
                     RoutineHandlerError::LabelError("internal".to_string(), e),
                 ))
