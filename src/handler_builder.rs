@@ -2246,9 +2246,9 @@ where
                     .binary_search_by_key(&&rname_s, |(key, _, _)| key)
                     .unwrap();
                 {
-                    let tb_ret_bits = self.tb_return_bits.unwrap_or(0);
-                    let check_bits = if 2 * tb_ret_bits <= *max_ret_bits {
-                        max_ret_bits - 2 * tb_ret_bits
+                    let ma_ret_bits = self.ma_return_bits.unwrap_or(0);
+                    let check_bits = if 2 * ma_ret_bits <= *max_ret_bits {
+                        max_ret_bits - 2 * ma_ret_bits
                     } else {
                         0
                     };
