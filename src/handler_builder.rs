@@ -2218,6 +2218,8 @@ where
                     let (_, rb, ret) = &mut rbs[pos];
                     let mut rb = rb.borrow_mut();
                     rb.try_add_label(rname_s.clone());
+                    rb.i((MINF_MARW0, MINF_MARW0, 1isize.into(), 1isize.into()));
+                    rb.i((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()));
                     for b in 0..check_bits_bits {
                         let drw = minf_marw(((check_bits >> b) & 1) != 0);
                         rb.i((drw, drw, 1isize.into(), 1isize.into()));
@@ -2255,6 +2257,8 @@ where
                     let (_, rb, ret) = &mut rbs[pos];
                     let mut rb = rb.borrow_mut();
                     rb.try_add_label(rname_s.clone());
+                    rb.i((MINF_TBRW0, MINF_TBRW0, 1isize.into(), 1isize.into()));
+                    rb.i((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()));
                     for b in 0..check_bits_bits {
                         let drw = minf_tbrw(((check_bits >> b) & 1) != 0);
                         rb.i((drw, drw, 1isize.into(), 1isize.into()));
