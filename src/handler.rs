@@ -2035,7 +2035,7 @@ where
         for key in chunk_keys {
             let chunk_max_ret_bits = Self::calc_chunk_ret_bits(&mut chunk_ret_bits, key, false);
             println!(
-                "chunk_max_ret_bits: ({}, {}) {}",
+                "chunk_max_ret_bits: ({:x}, {}) {}",
                 key.0, key.1, chunk_max_ret_bits
             );
             max_ret_bits = std::cmp::max(max_ret_bits, chunk_max_ret_bits);

@@ -1866,24 +1866,44 @@ fn test_multi_long_data_handler_run() {
     }
 }
 
-// #[test]
-// fn test_multi_long_data_handler_max_ret_bits() {
-//     for temp_buffer in [false, true] {
-//         for per_bits in 1..=5 {
-//             for datas in [
-//                 vec![(&[0xda][..], 0, 0), (&[0xdc][..], 0, 0)],
-//                 vec![(&[0xda][..], 0, 0), (&[0xda][..], 0, 0)],
-//                 vec![
-//                     (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
-//                     (&[0xdb, 0x7e, 0x42, 0x3f][..], 0, 0),
-//                 ],
-//                 vec![
-//                     (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
-//                     (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
-//                 ],
-//         }
-//     }
-// }
+#[test]
+fn test_multi_long_data_handler_max_ret_bits() {
+    for temp_buffer in [false, true] {
+        for per_bits in 1..=5 {
+            for (datas, exp_max_ret_bits) in [
+                (vec![(&[0xda][..], 0, 0), (&[0xdc][..], 0, 0)], 1),
+                (vec![(&[0xda][..], 0, 0), (&[0xda][..], 0, 0)], 1),
+                (
+                    vec![
+                        (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
+                        (&[0xdb, 0x7e, 0x42, 0x3f][..], 0, 0),
+                    ],
+                    1,
+                ),
+                (
+                    vec![
+                        (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
+                        (&[0xda, 0x1e, 0x41, 0x3f][..], 0, 0),
+                    ],
+                    2,
+                ),
+            ] {
+                assert_eq!(
+                    exp_max_ret_bits,
+                    gen_multi_long_data_handler_run_test(temp_buffer, per_bits, &datas).1,
+                    "{} {}: {}",
+                    temp_buffer,
+                    per_bits,
+                    datas
+                        .into_iter()
+                        .map(|x| format!("({:x?}, {:x?}, {})", x.0, x.1, x.2))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                );
+            }
+        }
+    }
+}
 
 #[test]
 fn test_long_data_handler_calls() {
