@@ -570,6 +570,10 @@ where
             .unwrap();
     }
 
+    pub fn has_longdata_handler(&self, name: &str) -> bool {
+        self.longdata_handler_map.borrow().contains_key(name)
+    }
+
     pub fn has_data_handler(&self, name: &str) -> bool {
         self.data_handler_map.borrow().contains_key(name)
     }
