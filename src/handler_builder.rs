@@ -2334,9 +2334,39 @@ pub fn mi_std_sv_hbuilder_new(
     )
 }
 
+pub fn mi_std_sv_hbuilder_new_safe_ldh(
+    ma_return_bits: Option<usize>,
+    tb_return_bits: Option<usize>,
+    ma_ldh_check_name_base: Option<String>,
+    tb_ldh_check_name_base: Option<String>,
+    state_num: usize,
+) -> MIStdSVHBuilder {
+    MIStdSVHBuilder::new_safe_ldh(
+        MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
+        ma_return_bits,
+        tb_return_bits,
+        ma_ldh_check_name_base,
+        tb_ldh_check_name_base,
+    )
+}
+
 pub fn mi_std_sv_hbuilder_new_1(return_bits: Option<usize>, state_num: usize) -> MIStdSVHBuilder {
     MIStdSVHBuilder::new_1(
         MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
         return_bits,
+    )
+}
+
+pub fn mi_std_sv_hbuilder_new_1_safe_ldh(
+    return_bits: Option<usize>,
+    state_num: usize,
+    ma_ldh_check_name_base: Option<String>,
+    tb_ldh_check_name_base: Option<String>,
+) -> MIStdSVHBuilder {
+    MIStdSVHBuilder::new_1_safe_ldh(
+        MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
+        return_bits,
+        ma_ldh_check_name_base,
+        tb_ldh_check_name_base,
     )
 }
