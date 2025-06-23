@@ -50,6 +50,21 @@ pub enum HBLongDataCallError<LAE, BAE> {
     RoutineCall(#[from] RoutineHandlerError<LAE, BAE>),
 }
 
+// INFO about check_fix for LongDataHandler. LongDataHandler uses sequential memory
+// to put long data (mem_address or temp_buffer) and additional memory
+// (temp_buffer or mem_address respectively) to call generated routines.
+// Check and fix mechanism provides ability to check and fix
+// (for example by moving further data)limited stack. It uses maximal return bits used
+// LongDataHandler to put data. User provides routine name of check and fix routine for stack.
+// That routine can read number of maximal return bits from LongDataHandler to
+// check whether stack have needed number of bits and fix stack if number is greater or equal.
+// Number is stored in (mem_address or temp_buffer respectively) in form
+// [1,data0,0,data1,0...,datan,1] where dataX is Xth bit of number. Position of memory after
+// number. Routine after all must clear that region of that data before return.
+//
+// ma_ldh_check_name_base and ma_ldh_check_name_base.
+// - routine name of check and fix stack before call LongData.
+
 pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     pub b: Builder,
     routine_map: Rc<RefCell<BTreeMap<String, (RefCell<RoutineHandler<Label>>, RefCell<Self>)>>>,
