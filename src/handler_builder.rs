@@ -2325,6 +2325,38 @@ pub fn mi_simple_hbuilder_new(
 pub fn mi_simple_hbuilder_new_1(return_bits: Option<usize>) -> MISimpleHBuilder {
     MISimpleHBuilder::new_1(MinInfBuilder::new(), return_bits)
 }
+pub fn mi_simple_hbuilder_new_safe_ldh<L>(
+    ma_return_bits: Option<usize>,
+    tb_return_bits: Option<usize>,
+    ma_ldh_check_name_base: Option<L>,
+    tb_ldh_check_name_base: Option<L>,
+) -> MISimpleHBuilder
+where
+    String: From<L>,
+{
+    MISimpleHBuilder::new_safe_ldh(
+        MinInfBuilder::new(),
+        ma_return_bits,
+        tb_return_bits,
+        ma_ldh_check_name_base,
+        tb_ldh_check_name_base,
+    )
+}
+pub fn mi_simple_hbuilder_new_1_safe_ldh<L>(
+    return_bits: Option<usize>,
+    ma_ldh_check_name_base: Option<L>,
+    tb_ldh_check_name_base: Option<L>,
+) -> MISimpleHBuilder
+where
+    String: From<L>,
+{
+    MISimpleHBuilder::new_1_safe_ldh(
+        MinInfBuilder::new(),
+        return_bits,
+        ma_ldh_check_name_base,
+        tb_ldh_check_name_base,
+    )
+}
 
 pub type MIStdSVHBuilder =
     HandlerBuilder<MIStdSVBuilder, String, MinInfBInstrSingleSVInt<String>, MinInfBInstrSV<String>>;
