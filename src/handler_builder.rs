@@ -2178,46 +2178,37 @@ where
                 let rname = ldh_check_name2(&ldh_name, &ma_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
-                let ret = {
-                    let rm = self.routine_map.borrow();
-                    let (rh, rb) = rm.get(&rname_s).unwrap();
-                    let tb_ret_bits = self.tb_return_bits.unwrap_or(0);
-                    let check_bits = if 2 * tb_ret_bits <= *max_ret_bits {
-                        max_ret_bits - 2 * tb_ret_bits
-                    } else {
-                        0
-                    };
-                    let check_bits_bits =
-                        std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
-                    let mut rb = rb.borrow_mut();
-                    let ret = rh.borrow().jump_to_return();
-                    rb.try_add_instr((MINF_MARW0, MINF_MARW0, 1isize.into(), 1isize.into()))
+                let rm = self.routine_map.borrow();
+                let (rh, rb) = rm.get(&rname_s).unwrap();
+                let tb_ret_bits = self.tb_return_bits.unwrap_or(0);
+                let check_bits = if 2 * tb_ret_bits <= *max_ret_bits {
+                    max_ret_bits - 2 * tb_ret_bits
+                } else {
+                    0
+                };
+                let check_bits_bits = std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
+                let mut rb = rb.borrow_mut();
+                let ret = rh.borrow().jump_to_return();
+                rb.try_add_instr((MINF_MARW1, MINF_MARW1, 1isize.into(), 1isize.into()))
+                    .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
+                    .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                for b in 0..check_bits_bits {
+                    let drw = minf_marw(((check_bits >> b) & 1) != 0);
+                    rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                    for b in 0..check_bits_bits {
-                        let drw = minf_marw(((check_bits >> b) & 1) != 0);
-                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                        rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                        // put 0 or 1 if end of number
-                        let drw = minf_marw(b + 1 >= check_bits_bits);
-                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                        rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                    }
-                    ret
-                };
-                self.try_call_01(&ma_ldh_check_name_base.to_string(), MINF_MR)
-                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
-                {
-                    let rm = self.routine_map.borrow();
-                    let (_, rb) = rm.get(&rname_s).unwrap();
-                    let mut rb = rb.borrow_mut();
-                    rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
+                    // put 0 or 1 if end of number
+                    let drw = minf_marw(b + 1 >= check_bits_bits);
+                    rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                    rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                 }
+                rb.try_call_01(&ma_ldh_check_name_base.to_string(), MINF_MR)
+                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
             }
         }
         if let Some(tb_ldh_check_name_base) = self.tb_ldh_check_name_base.clone() {
@@ -2227,47 +2218,38 @@ where
                 let rname = ldh_check_name2(&ldh_name, &tb_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
-                let ret = {
-                    let rm = self.routine_map.borrow();
-                    let (rh, rb) = rm.get(&rname_s).unwrap();
-                    let ma_ret_bits = self.ma_return_bits.unwrap_or(0);
-                    let check_bits = if 2 * ma_ret_bits <= *max_ret_bits {
-                        max_ret_bits - 2 * ma_ret_bits
-                    } else {
-                        0
-                    };
-                    let check_bits_bits =
-                        std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
-                    let mut rb = rb.borrow_mut();
-                    let ret = rh.borrow().jump_to_return();
-                    rb.try_add_instr((MINF_TBRW0, MINF_TBRW0, 1isize.into(), 1isize.into()))
+                let rm = self.routine_map.borrow();
+                let (rh, rb) = rm.get(&rname_s).unwrap();
+                let ma_ret_bits = self.ma_return_bits.unwrap_or(0);
+                let check_bits = if 2 * ma_ret_bits <= *max_ret_bits {
+                    max_ret_bits - 2 * ma_ret_bits
+                } else {
+                    0
+                };
+                let check_bits_bits = std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
+                let mut rb = rb.borrow_mut();
+                let ret = rh.borrow().jump_to_return();
+                rb.try_add_instr((MINF_TBRW1, MINF_TBRW1, 1isize.into(), 1isize.into()))
+                    .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
+                    .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                for b in 0..check_bits_bits {
+                    let drw = minf_tbrw(((check_bits >> b) & 1) != 0);
+                    rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                    for b in 0..check_bits_bits {
-                        let drw = minf_tbrw(((check_bits >> b) & 1) != 0);
-                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                        rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                        // put 0 or 1 if end of number
-                        let drw = minf_tbrw(b + 1 >= check_bits_bits);
-                        rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                        rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
-                            .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
-                    }
-                    ret
-                };
-                self.try_call_01(&tb_ldh_check_name_base.to_string(), MINF_MR)
-                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
-                {
-                    let rm = self.routine_map.borrow();
-                    let (_, rb) = rm.get(&rname_s).unwrap();
-                    let mut rb = rb.borrow_mut();
-                    rb.try_add_instr((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()))
+                    // put 0 or 1 if end of number
+                    let drw = minf_tbrw(b + 1 >= check_bits_bits);
+                    rb.try_add_instr((drw, drw, 1isize.into(), 1isize.into()))
+                        .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
+                    rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                 }
+                rb.try_call_01(&tb_ldh_check_name_base.to_string(), MINF_MR)
+                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                rb.try_add_instr((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()))
+                    .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
             }
         }
         //
