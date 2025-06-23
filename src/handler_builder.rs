@@ -2157,20 +2157,6 @@ where
 
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
         let mut ld_max_ret_bits_map = BTreeMap::new();
-        let mut rbs = vec![];
-        for (_, (rh, rb)) in self.routine_map.take() {
-            let rh = rh.into_inner();
-            let name = rh.name().clone().to_string();
-            let rbits = if rh.temp_buffer() {
-                self.tb_return_bits
-            } else {
-                self.ma_return_bits
-            };
-            let rhret = rh.jump_to_return();
-            rh.try_install(rbits, &mut self.b)
-                .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
-            rbs.push((name, rb, rhret));
-        }
         for (_, indjump) in self.indjump_map.take() {
             indjump
                 .try_install(None, &mut self.b)
@@ -2192,9 +2178,7 @@ where
                 let rname = ldh_check_name2(&ldh_name, &ma_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
-                let pos = rbs
-                    .binary_search_by_key(&&rname_s, |(key, _, _)| key)
-                    .unwrap();
+                let (rh, rb) = self.routine_map.borrow_mut().remove(&rname_s).unwrap();
                 {
                     let tb_ret_bits = self.tb_return_bits.unwrap_or(0);
                     let check_bits = if 2 * tb_ret_bits <= *max_ret_bits {
@@ -2204,10 +2188,8 @@ where
                     };
                     let check_bits_bits =
                         std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
-                    let (_, rb, ret) = &mut rbs[pos];
                     let mut rb = rb.borrow_mut();
-                    rb.try_add_label(rname_s.clone())
-                        .map_err(|e| HandlerBuilderToCodeError::LabelError(e))?;
+                    let ret = rh.borrow().jump_to_return();
                     rb.try_add_instr((MINF_MARW0, MINF_MARW0, 1isize.into(), 1isize.into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
@@ -2225,23 +2207,21 @@ where
                         rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
                             .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     }
-                    self.try_call_01(&rname_s, MINF_MR)
+                    self.try_call_01(&ma_ldh_check_name_base.to_string(), MINF_MR)
                         .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
                     rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
                 }
                 // LocalLabels
             }
         }
-        if let Some(ma_ldh_check_name_base) = self.ma_ldh_check_name_base.clone() {
+        if let Some(tb_ldh_check_name_base) = self.tb_ldh_check_name_base.clone() {
             for (ldh_name, (max_ret_bits, _)) in
                 ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| *tb)
             {
-                let rname = ldh_check_name2(&ldh_name, &ma_ldh_check_name_base);
+                let rname = ldh_check_name2(&ldh_name, &tb_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
-                let pos = rbs
-                    .binary_search_by_key(&&rname_s, |(key, _, _)| key)
-                    .unwrap();
+                let (rh, rb) = self.routine_map.borrow_mut().remove(&rname_s).unwrap();
                 {
                     let ma_ret_bits = self.ma_return_bits.unwrap_or(0);
                     let check_bits = if 2 * ma_ret_bits <= *max_ret_bits {
@@ -2251,10 +2231,8 @@ where
                     };
                     let check_bits_bits =
                         std::cmp::max(1, usize::BITS - check_bits.leading_zeros());
-                    let (_, rb, ret) = &mut rbs[pos];
                     let mut rb = rb.borrow_mut();
-                    rb.try_add_label(rname_s.clone())
-                        .map_err(|e| HandlerBuilderToCodeError::LabelError(e))?;
+                    let ret = rh.borrow().jump_to_return();
                     rb.try_add_instr((MINF_TBRW0, MINF_TBRW0, 1isize.into(), 1isize.into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
@@ -2272,7 +2250,7 @@ where
                         rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
                             .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     }
-                    self.try_call_01(&rname_s, MINF_MR)
+                    self.try_call_01(&tb_ldh_check_name_base.to_string(), MINF_MR)
                         .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
                     rb.try_add_instr((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
@@ -2281,12 +2259,26 @@ where
             }
         }
         //
+        let mut rbs = vec![];
+        for (_, (rh, rb)) in self.routine_map.take() {
+            let rh = rh.into_inner();
+            let name = rh.name().clone().to_string();
+            let rbits = if rh.temp_buffer() {
+                self.tb_return_bits
+            } else {
+                self.ma_return_bits
+            };
+            rh.try_install(rbits, &mut self.b)
+                .map_err(|e| HandlerBuilderToCodeError::RoutineHandler(e))?;
+            rbs.push((name, rb));
+        }
+        //
         for (_, data_handler) in self.data_handler_map.take() {
             data_handler
                 .try_install(&mut self.b)
                 .map_err(|e| HandlerBuilderToCodeError::DataHandler(e))?;
         }
-        for (name, rb, _) in rbs {
+        for (name, rb) in rbs {
             self.b
                 .join(rb.into_inner().b)
                 .map_err(|e| HandlerBuilderToCodeError::Join(name, e))?;
