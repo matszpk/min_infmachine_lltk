@@ -389,20 +389,7 @@ where
         } else {
             return Ok(());
         };
-        let name = name.to_string();
-        let mut rm = self.routine_map.borrow_mut();
-        if rm.contains_key(&name) {
-            return Err(HandlerBuilderError::RoutineAlreadyExists(name.to_string()));
-        }
-        let rh = RoutineHandler::new(&name, !temp_buffer, true);
-        rm.insert(
-            name.to_string(),
-            (
-                RefCell::new(rh),
-                RefCell::new(self.new_with_routine_map(Builder::default())),
-            ),
-        );
-        // do not put routine label. just put later
+        self.try_add_routine_l(name, !temp_buffer)?;
         Ok(())
     }
 
