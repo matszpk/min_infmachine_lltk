@@ -126,13 +126,16 @@ where
         }
     }
 
-    pub fn new_safe_ldh(
+    pub fn new_safe_ldh<L>(
         b: Builder,
         ma_return_bits: Option<usize>,
         tb_return_bits: Option<usize>,
-        ma_ldh_check_name_base: Option<Label>,
-        tb_ldh_check_name_base: Option<Label>,
-    ) -> Self {
+        ma_ldh_check_name_base: Option<L>,
+        tb_ldh_check_name_base: Option<L>,
+    ) -> Self
+    where
+        Label: From<L>,
+    {
         Self {
             b,
             routine_map: Rc::new(RefCell::new(BTreeMap::new())),
@@ -141,8 +144,8 @@ where
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
-            ma_ldh_check_name_base,
-            tb_ldh_check_name_base,
+            ma_ldh_check_name_base: ma_ldh_check_name_base.map(|l| l.into()),
+            tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -164,12 +167,15 @@ where
         }
     }
 
-    pub fn new_1_safe_ldh(
+    pub fn new_1_safe_ldh<L>(
         b: Builder,
         return_bits: Option<usize>,
-        ma_ldh_check_name_base: Option<Label>,
-        tb_ldh_check_name_base: Option<Label>,
-    ) -> Self {
+        ma_ldh_check_name_base: Option<L>,
+        tb_ldh_check_name_base: Option<L>,
+    ) -> Self
+    where
+        Label: From<L>,
+    {
         Self {
             b,
             routine_map: Rc::new(RefCell::new(BTreeMap::new())),
@@ -178,8 +184,8 @@ where
             indjump_map: Rc::new(RefCell::new(BTreeMap::new())),
             longdata_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
-            ma_ldh_check_name_base,
-            tb_ldh_check_name_base,
+            ma_ldh_check_name_base: ma_ldh_check_name_base.map(|l| l.into()),
+            tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -2334,13 +2340,16 @@ pub fn mi_std_sv_hbuilder_new(
     )
 }
 
-pub fn mi_std_sv_hbuilder_new_safe_ldh(
+pub fn mi_std_sv_hbuilder_new_safe_ldh<L>(
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
-    ma_ldh_check_name_base: Option<String>,
-    tb_ldh_check_name_base: Option<String>,
+    ma_ldh_check_name_base: Option<L>,
+    tb_ldh_check_name_base: Option<L>,
     state_num: usize,
-) -> MIStdSVHBuilder {
+) -> MIStdSVHBuilder
+where
+    String: From<L>,
+{
     MIStdSVHBuilder::new_safe_ldh(
         MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
         ma_return_bits,
@@ -2357,12 +2366,15 @@ pub fn mi_std_sv_hbuilder_new_1(return_bits: Option<usize>, state_num: usize) ->
     )
 }
 
-pub fn mi_std_sv_hbuilder_new_1_safe_ldh(
+pub fn mi_std_sv_hbuilder_new_1_safe_ldh<L>(
     return_bits: Option<usize>,
     state_num: usize,
-    ma_ldh_check_name_base: Option<String>,
-    tb_ldh_check_name_base: Option<String>,
-) -> MIStdSVHBuilder {
+    ma_ldh_check_name_base: Option<L>,
+    tb_ldh_check_name_base: Option<L>,
+) -> MIStdSVHBuilder
+where
+    String: From<L>,
+{
     MIStdSVHBuilder::new_1_safe_ldh(
         MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
         return_bits,
