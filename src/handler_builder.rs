@@ -257,7 +257,7 @@ where
         {
             Ok(ldh)
         } else {
-            Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
+            Err(HandlerBuilderError::LongDataHandlerNotFound(name.to_string()))
         }
     }
     pub fn longdata_handler(&self, name: &str) -> Ref<RefCell<LongDataHandler<Label>>> {
