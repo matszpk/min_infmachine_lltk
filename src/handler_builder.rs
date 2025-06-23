@@ -2178,8 +2178,9 @@ where
                 let rname = ldh_check_name2(&ldh_name, &ma_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
-                let (rh, rb) = self.routine_map.borrow_mut().remove(&rname_s).unwrap();
-                {
+                let ret = {
+                    let rm = self.routine_map.borrow();
+                    let (rh, rb) = rm.get(&rname_s).unwrap();
                     let tb_ret_bits = self.tb_return_bits.unwrap_or(0);
                     let check_bits = if 2 * tb_ret_bits <= *max_ret_bits {
                         max_ret_bits - 2 * tb_ret_bits
@@ -2207,11 +2208,16 @@ where
                         rb.try_add_instr((MINF_MARF, MINF_MARF, 1isize.into(), 1isize.into()))
                             .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     }
-                    self.try_call_01(&ma_ldh_check_name_base.to_string(), MINF_MR)
-                        .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                    ret
+                };
+                self.try_call_01(&ma_ldh_check_name_base.to_string(), MINF_MR)
+                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                {
+                    let rm = self.routine_map.borrow();
+                    let (_, rb) = rm.get(&rname_s).unwrap();
+                    let mut rb = rb.borrow_mut();
                     rb.i((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()));
                 }
-                // LocalLabels
             }
         }
         if let Some(tb_ldh_check_name_base) = self.tb_ldh_check_name_base.clone() {
@@ -2221,8 +2227,9 @@ where
                 let rname = ldh_check_name2(&ldh_name, &tb_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
-                let (rh, rb) = self.routine_map.borrow_mut().remove(&rname_s).unwrap();
-                {
+                let ret = {
+                    let rm = self.routine_map.borrow();
+                    let (rh, rb) = rm.get(&rname_s).unwrap();
                     let ma_ret_bits = self.ma_return_bits.unwrap_or(0);
                     let check_bits = if 2 * ma_ret_bits <= *max_ret_bits {
                         max_ret_bits - 2 * ma_ret_bits
@@ -2250,12 +2257,17 @@ where
                         rb.try_add_instr((MINF_TBRF, MINF_TBRF, 1isize.into(), 1isize.into()))
                             .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                     }
-                    self.try_call_01(&tb_ldh_check_name_base.to_string(), MINF_MR)
-                        .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                    ret
+                };
+                self.try_call_01(&tb_ldh_check_name_base.to_string(), MINF_MR)
+                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                {
+                    let rm = self.routine_map.borrow();
+                    let (_, rb) = rm.get(&rname_s).unwrap();
+                    let mut rb = rb.borrow_mut();
                     rb.try_add_instr((MINF_MR, MINF_MR, ret.clone().into(), ret.clone().into()))
                         .map_err(|e| HandlerBuilderToCodeError::BuildError(e))?;
                 }
-                // LocalLabels
             }
         }
         //
