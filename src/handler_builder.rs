@@ -2117,25 +2117,25 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum HandlerBuilderToCodeError<LAE, BAE, E1, E2, E3, E4, E5, E6, E7> {
+pub enum HandlerBuilderToCodeError<CAE, LAE, BAE, JAE> {
     #[error("LabelError: {0}")]
     LabelError(LAE),
     #[error("BuildError: {0}")]
     BuildError(BAE),
     #[error("ToCode: {0}")]
-    ToCode(E1),
+    ToCode(CAE),
     #[error("RH: {0}")]
-    RoutineHandler(E2),
+    RoutineHandler(RoutineHandlerError<LAE, BAE>),
     #[error("IndJH: {0}")]
-    IndJumpHandler(E3),
+    IndJumpHandler(IndirectJumpHandlerError<LAE, BAE>),
     #[error("LDH: {0}")]
-    LongDataHandler(E4),
+    LongDataHandler(LongDataHandlerError<LAE, BAE>),
     #[error("DH: {0}")]
-    DataHandler(E5),
+    DataHandler(DataHandlerError<LAE, BAE>),
     #[error("Join {0}: {1}")]
-    Join(String, E6),
+    Join(String, JAE),
     #[error("CallError: {0}")]
-    CallError(E7),
+    CallError(HandlerBuilderError<RoutineHandlerError<LAE, BAE>>),
 }
 
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
@@ -2152,32 +2152,10 @@ where
     Builder: MinInfJoinTrait,
 {
     type Error = HandlerBuilderToCodeError<
+        <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
         <Builder as MinInfLabelTrait<Label>>::Error,
         <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
-        <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
-        RoutineHandlerError<
-            <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
-        >,
-        IndirectJumpHandlerError<
-            <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
-        >,
-        LongDataHandlerError<
-            <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
-        >,
-        DataHandlerError<
-            <Builder as MinInfLabelTrait<Label>>::Error,
-            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
-        >,
         <Builder as MinInfJoinTrait>::Error,
-        HandlerBuilderError<
-            RoutineHandlerError<
-                <Builder as MinInfLabelTrait<Label>>::Error,
-                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
-            >,
-        >,
     >;
 
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
