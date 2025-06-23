@@ -257,7 +257,9 @@ where
         {
             Ok(ldh)
         } else {
-            Err(HandlerBuilderError::LongDataHandlerNotFound(name.to_string()))
+            Err(HandlerBuilderError::LongDataHandlerNotFound(
+                name.to_string(),
+            ))
         }
     }
     pub fn longdata_handler(&self, name: &str) -> Ref<RefCell<LongDataHandler<Label>>> {
@@ -450,6 +452,38 @@ where
         Label: From<L>,
     {
         self.try_add_longdata(hname, data, jump).unwrap()
+    }
+
+    pub fn try_ldh_check_fix_name(
+        &self,
+        name: &str,
+    ) -> Result<Option<Label>, HandlerBuilderError<()>> {
+        if let Some(ldh) =
+            Ref::filter_map(self.longdata_handler_map.borrow(), |ldm| ldm.get(name)).ok()
+        {
+            let ldh = ldh.borrow();
+            if ldh.temp_buffer() {
+                if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
+                    Ok(Some(ldh_check_name(&ldh, ldh_check_name_base)))
+                } else {
+                    Ok(None)
+                }
+            } else {
+                if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
+                    Ok(Some(ldh_check_name(&ldh, ldh_check_name_base)))
+                } else {
+                    Ok(None)
+                }
+            }
+        } else {
+            Err(HandlerBuilderError::LongDataHandlerNotFound(
+                name.to_string(),
+            ))
+        }
+    }
+
+    pub fn ldh_check_fix_name(&self, name: &str) -> Option<Label> {
+        self.try_ldh_check_fix_name(name).unwrap()
     }
 }
 
