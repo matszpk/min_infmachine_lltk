@@ -2270,7 +2270,7 @@ where
         if !used_ldhs.is_empty() {
             // if some longdata handlers requires stack check fix routine
             let label_map = self.b.get_label_map();
-            let ldh_pos_list =
+            let ldh_pos_list = if !self.ldh_starts.is_empty() {
                 self.ldh_starts
                     .iter()
                     .map(|label| {
@@ -2278,7 +2278,10 @@ where
                             HandlerBuilderToCodeError::LabelNotFound(label.clone().to_string()),
                         )
                     })
-                    .collect::<Result<Vec<_>, _>>()?;
+                    .collect::<Result<Vec<_>, _>>()?
+            } else {
+                vec![0]
+            };
             // generate code in bew builder (callb)
             let mut callb = self.new_with_builder(Builder::default());
             for (ldh_name, tb) in used_ldhs {
