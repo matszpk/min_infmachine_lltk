@@ -38,6 +38,8 @@ pub enum HandlerBuilderError<CE> {
     DataHandlerAlreadyExists(String),
     #[error("BuilderHandler: DataHandler {0} not found")]
     DataHandlerNotFound(String),
+    #[error("LDHStartsDefined")]
+    LDHStartsDefined,
     #[error("BuilderHandler: Internal: {0}")]
     Internal(#[from] CE),
 }
@@ -530,6 +532,24 @@ where
 
     pub fn ldh_check_fix_name(&self, name: &str) -> Option<Label> {
         self.try_ldh_check_fix_name(name).unwrap()
+    }
+
+    pub fn try_ldh_start<L>(&mut self, label: L) -> Result<(), HandlerBuilderError<()>>
+    where
+        Label: From<L>,
+    {
+        if self.ldh_starts.is_empty() {
+            self.ldh_starts = vec![label.into()];
+            Ok(())
+        } else {
+            Err(HandlerBuilderError::LDHStartsDefined)
+        }
+    }
+    pub fn ldh_start<L>(&mut self, label: L)
+    where
+        Label: From<L>,
+    {
+        self.try_ldh_start(label).unwrap()
     }
 }
 
