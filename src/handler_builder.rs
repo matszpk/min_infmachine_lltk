@@ -234,6 +234,24 @@ where
         }
     }
 
+    fn new_with_builder(&self, b: Builder) -> Self {
+        Self {
+            b,
+            routine_map: self.routine_map.clone(),
+            ma_return_bits: self.ma_return_bits,
+            tb_return_bits: self.tb_return_bits,
+            indjump_map: self.indjump_map.clone(),
+            longdata_handler_map: self.longdata_handler_map.clone(),
+            data_handler_map: self.data_handler_map.clone(),
+            ma_ldh_check_name_base: self.ma_ldh_check_name_base.clone(),
+            tb_ldh_check_name_base: self.tb_ldh_check_name_base.clone(),
+            ldh_usage: BTreeSet::new(),
+            ldh_starts: vec![],
+            _phpi: std::marker::PhantomData,
+            _phi: std::marker::PhantomData,
+        }
+    }
+
     pub fn ma_return_bits(&self) -> Option<usize> {
         self.ma_return_bits
     }
@@ -2184,7 +2202,9 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum HandlerBuilderToCodeError<CAE, LAE, BAE, JAE> {
+pub enum HandlerBuilderToCodeError<CAE, LAE, BAE, JAE, MAE> {
+    #[error("LabelNotFound: {0}")]
+    LabelNotFound(String),
     #[error("LabelError: {0}")]
     LabelError(LAE),
     #[error("BuildError: {0}")]
@@ -2203,6 +2223,83 @@ pub enum HandlerBuilderToCodeError<CAE, LAE, BAE, JAE> {
     Join(String, JAE),
     #[error("CallError: {0}")]
     CallError(HandlerBuilderError<RoutineHandlerError<LAE, BAE>>),
+    #[error("MultiAppend: {0}")]
+    MultiAppend(MAE),
+}
+
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Builder: Default
+        + MinInfToCodeTrait<Label, MinInfInstr>
+        + MinInfBuilderTrait<Label, PutInstr>
+        + MinInfLabelTrait<Label>
+        + MinInfJoinTrait
+        + MinInfMultiAppendTrait,
+    Label: Clone + From<String> + std::fmt::Display + PartialOrd + Ord + LabelJoin + DefaultSep,
+    MinInfRel<Label>: From<Label>,
+    PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+{
+    fn call_ldh_check_fix(
+        &mut self,
+    ) -> Result<
+        (),
+        HandlerBuilderToCodeError<
+            <Builder as MinInfToCodeTrait<Label, MinInfInstr>>::Error,
+            <Builder as MinInfLabelTrait<Label>>::Error,
+            <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            <Builder as MinInfJoinTrait>::Error,
+            <Builder as MinInfMultiAppendTrait>::Error,
+        >,
+    > {
+        let ldh_map = self.longdata_handler_map.borrow();
+        let used_ldhs = self
+            .ldh_usage
+            .iter()
+            .filter_map(|ldh_name| {
+                let ldh = ldh_map.get(ldh_name.as_str()).unwrap();
+                let ldh_tb = ldh.borrow().temp_buffer();
+                if (self.ma_ldh_check_name_base.is_some() && !ldh_tb)
+                    || (self.tb_ldh_check_name_base.is_some() && ldh_tb)
+                {
+                    Some((ldh_name.clone(), ldh_tb))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        if !used_ldhs.is_empty() {
+            // if some longdata handlers requires stack check fix routine
+            let label_map = self.b.get_label_map();
+            let ldh_pos_list =
+                self.ldh_starts
+                    .iter()
+                    .map(|label| {
+                        label_map.get(label).copied().ok_or(
+                            HandlerBuilderToCodeError::LabelNotFound(label.clone().to_string()),
+                        )
+                    })
+                    .collect::<Result<Vec<_>, _>>()?;
+            // generate code in bew builder (callb)
+            let mut callb = self.new_with_builder(Builder::default());
+            for (ldh_name, tb) in used_ldhs {
+                let check_fix_name = ldh_check_name2(
+                    &ldh_name,
+                    if tb {
+                        self.tb_ldh_check_name_base.as_ref().unwrap()
+                    } else {
+                        self.ma_ldh_check_name_base.as_ref().unwrap()
+                    },
+                );
+                callb
+                    .try_call_01(&check_fix_name.to_string(), MINF_MR)
+                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+            }
+            self.b
+                .try_multi_append(ldh_pos_list.into_iter().map(|pos| (pos, &callb.b)))
+                .map_err(|e| HandlerBuilderToCodeError::MultiAppend(e))?;
+        }
+        Ok(())
+    }
 }
 
 impl<Builder, Label, Instr, PutInstr> MinInfToCodeTrait<Label, MinInfInstr>
@@ -2212,7 +2309,8 @@ where
     MinInfRel<Label>: From<Label>,
     Builder: MinInfToCodeTrait<Label, MinInfInstr>
         + MinInfBuilderTrait<Label, PutInstr>
-        + MinInfLabelTrait<Label>,
+        + MinInfLabelTrait<Label>
+        + MinInfMultiAppendTrait,
     PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
     <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
@@ -2223,6 +2321,7 @@ where
         <Builder as MinInfLabelTrait<Label>>::Error,
         <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
         <Builder as MinInfJoinTrait>::Error,
+        <Builder as MinInfMultiAppendTrait>::Error,
     >;
 
     fn try_to_code(mut self) -> Result<(Vec<MinInfInstr>, Vec<(Label, usize)>), Self::Error> {
