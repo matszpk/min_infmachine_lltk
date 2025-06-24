@@ -2132,6 +2132,22 @@ where
     }
 }
 
+impl<Builder> MinInfMultiAppendTrait for MinInfWithStateVar<Builder>
+where
+    Builder: MinInfMultiAppendTrait,
+{
+    type Error = <Builder as MinInfMultiAppendTrait>::Error;
+
+    fn try_multi_append<'a, I>(&mut self, appends: I) -> Result<(), Self::Error>
+    where
+        I: IntoIterator<Item = (usize, &'a Self)>,
+        Self: 'a,
+    {
+        self.builder
+            .try_multi_append(appends.into_iter().map(|(pos, b)| (pos, &b.builder)))
+    }
+}
+
 impl<Builder> MinInfJoinTrait for MinInfWithStateVar<Builder>
 where
     Builder: MinInfJoinTrait,

@@ -1916,3 +1916,143 @@ fn test_min_inf_builder_multi_append() {
             .map_err(|x| x.to_string())
     );
 }
+
+#[test]
+fn test_min_inf_builder_sv_multi_append() {
+    let mut builder = mi_std_sv_builder_new(1);
+    builder.l("start");
+    builder.l("l0");
+    builder.i(MINF_TBRF);
+    builder.l("l1");
+    builder.i(MINF_TBRF);
+    builder.l("l2");
+    builder.i(MINF_TBRF);
+    builder.l("l3");
+    builder.i(MINF_TBRF);
+    builder.l("l4");
+    builder.i(MINF_TBRF);
+    builder.l("l5");
+    builder.i(MINF_TBRF);
+    builder.l("l6");
+    builder.i((MINF_TBRF, "start"));
+    let mut builder2 = mi_std_sv_builder_new(1);
+    builder2.l("xx1");
+    builder2.i(MINF_MARF);
+    builder2.i(MINF_MAB);
+    builder2.i(MINF_MARW0);
+    let mut builder3 = mi_std_sv_builder_new(1);
+    builder3.l("xx2");
+    builder3.i(MINF_TBRW1);
+    builder3.i(MINF_TBB);
+    builder3.l("xx3");
+    builder3.i(MINF_TBRW0);
+    builder.multi_append([(2, &builder2), (4, &builder3)]);
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_TBRF, MINF_TBRF, 1, 1),
+                (MINF_TBRF, MINF_TBRF, 2, 2).into(),
+                (MINF_MARF, MINF_MARF, 3, 3).into(),
+                (MINF_MAB, MINF_MAB, 4, 4).into(),
+                (MINF_MARW0, MINF_MARW0, 5, 5).into(),
+                (MINF_TBRF, MINF_TBRF, 6, 6).into(),
+                (MINF_TBRF, MINF_TBRF, 7, 7).into(),
+                (MINF_TBRW1, MINF_TBRW1, 8, 8).into(),
+                (MINF_TBB, MINF_TBB, 9, 9).into(),
+                (MINF_TBRW0, MINF_TBRW0, 10, 10).into(),
+                (MINF_TBRF, MINF_TBRF, 11, 11).into(),
+                (MINF_TBRF, MINF_TBRF, 12, 12).into(),
+                (MINF_TBRF, MINF_TBRF, 0, 0).into(),
+            ],
+            vec![
+                ("l0".to_string(), 0),
+                ("l1".to_string(), 1),
+                ("l2".to_string(), 5),
+                ("l3".to_string(), 6),
+                ("l4".to_string(), 10),
+                ("l5".to_string(), 11),
+                ("l6".to_string(), 12),
+                ("start".to_string(), 0),
+                ("xx1".to_string(), 2),
+                ("xx2".to_string(), 7),
+                ("xx3".to_string(), 9),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+    // state_num 2
+    let mut builder = mi_std_sv_builder_new(2);
+    builder.l("start");
+    builder.l("l0");
+    builder.i(MINF_TBRF);
+    builder.l("l1");
+    builder.i(MINF_TBRF);
+    builder.l("l2");
+    builder.i(MINF_TBRF);
+    builder.l("l3");
+    builder.i(MINF_TBRF);
+    builder.l("l4");
+    builder.i(MINF_TBRF);
+    builder.l("l5");
+    builder.i(MINF_TBRF);
+    builder.l("l6");
+    builder.i((MINF_TBRF, "start"));
+    let mut builder2 = mi_std_sv_builder_new(2);
+    builder2.l("xx1");
+    builder2.i(MINF_MARF);
+    builder2.i(MINF_MAB);
+    builder2.i(MINF_MARW0);
+    let mut builder3 = mi_std_sv_builder_new(2);
+    builder3.l("xx2");
+    builder3.i(MINF_TBRW1);
+    builder3.i(MINF_TBB);
+    builder3.l("xx3");
+    builder3.i(MINF_TBRW0);
+    builder.multi_append([(4, &builder2), (8, &builder3)]);
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_TBRF, MINF_TBRF, 2, 2),
+                (MINF_TBRF, MINF_TBRF, 3, 3).into(),
+                (MINF_TBRF, MINF_TBRF, 4, 4).into(),
+                (MINF_TBRF, MINF_TBRF, 5, 5).into(),
+                (MINF_MARF, MINF_MARF, 6, 6).into(),
+                (MINF_MARF, MINF_MARF, 7, 7).into(),
+                (MINF_MAB, MINF_MAB, 8, 8).into(),
+                (MINF_MAB, MINF_MAB, 9, 9).into(),
+                (MINF_MARW0, MINF_MARW0, 10, 10).into(),
+                (MINF_MARW0, MINF_MARW0, 11, 11).into(),
+                (MINF_TBRF, MINF_TBRF, 12, 12).into(),
+                (MINF_TBRF, MINF_TBRF, 13, 13).into(),
+                (MINF_TBRF, MINF_TBRF, 14, 14).into(),
+                (MINF_TBRF, MINF_TBRF, 15, 15).into(),
+                (MINF_TBRW1, MINF_TBRW1, 16, 16).into(),
+                (MINF_TBRW1, MINF_TBRW1, 17, 17).into(),
+                (MINF_TBB, MINF_TBB, 18, 18).into(),
+                (MINF_TBB, MINF_TBB, 19, 19).into(),
+                (MINF_TBRW0, MINF_TBRW0, 20, 20).into(),
+                (MINF_TBRW0, MINF_TBRW0, 21, 21).into(),
+                (MINF_TBRF, MINF_TBRF, 22, 22).into(),
+                (MINF_TBRF, MINF_TBRF, 23, 23).into(),
+                (MINF_TBRF, MINF_TBRF, 24, 24).into(),
+                (MINF_TBRF, MINF_TBRF, 25, 25).into(),
+                (MINF_TBRF, MINF_TBRF, 0, 0).into(),
+                (MINF_TBRF, MINF_TBRF, 1, 1).into(),
+            ],
+            vec![
+                ("l0".to_string(), 0),
+                ("l1".to_string(), 2),
+                ("l2".to_string(), 10),
+                ("l3".to_string(), 12),
+                ("l4".to_string(), 20),
+                ("l5".to_string(), 22),
+                ("l6".to_string(), 24),
+                ("start".to_string(), 0),
+                ("xx1".to_string(), 4),
+                ("xx2".to_string(), 14),
+                ("xx3".to_string(), 18),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+}
