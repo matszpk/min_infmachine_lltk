@@ -1696,3 +1696,196 @@ fn test_min_inf_builder_with_var_state_snx_2_local_labels() {
         builder.try_to_code().map_err(|x| x.to_string())
     );
 }
+
+#[test]
+fn test_min_inf_builder_multi_append() {
+    // first testcase
+    let mut builder = MinInfBuilder::<String, MinInfBuildInstr<_>>::new();
+    builder.add_label("start".to_string());
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARW0, MINF_MARW1, 1, 2));
+    builder.add_instr(MinInfBuildInstr::new(MINF_MARF, MINF_TBB, -1, 1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_TBRF));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::new(
+        MINF_TBRW1, MINF_TBRW0, "code1", "code2",
+    ));
+    builder.add_label("code1");
+    builder.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_MRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP));
+    builder.add_label("code2");
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MAB, MINF_MRW0));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_TBRW1));
+    builder.add_instr(MinInfBuildInstr::newp(MINF_MARW1, MINF_TBB));
+    builder.add_instr(MinInfBuildInstr::newp_01(MINF_STOP2));
+    let mut builder2 = MinInfBuilder::<String, MinInfBuildInstr<String>>::new();
+    builder2.add_instr(MinInfBuildInstr::newp(MINF_TBRW0, MINF_TBRW1));
+    builder2.add_label("t1");
+    builder2.add_instr(MinInfBuildInstr::newp(MINF_MARW0, MINF_MARW1));
+    let mut builder3 = MinInfBuilder::<String, MinInfBuildInstr<String>>::new();
+    builder3.add_instr(MinInfBuildInstr::newp(MINF_TBB, MINF_TBRF));
+    builder3.add_label("t2");
+    builder3.add_instr(MinInfBuildInstr::newp(MINF_MARF, MINF_MAB));
+    builder.multi_append([
+        (2, &builder2),
+        (builder.get_label_map()["code2"] + 2, &builder3),
+    ]);
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_MARW0, MINF_MARW1, 1, 2),
+                MinInfInstr::new(MINF_MARF, MINF_TBB, 0, 2),
+                MinInfInstr::new_next01(MINF_TBRW0, MINF_TBRW1, 3),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_MARW1, 4),
+                MinInfInstr::new_next01(MINF_MAB, MINF_TBRF, 5),
+                MinInfInstr::new_next01(MINF_MARF, MINF_TBRW1, 6),
+                MinInfInstr::new(MINF_TBRW1, MINF_TBRW0, 7, 10),
+                MinInfInstr::new_next01(MINF_TBB, MINF_MRW1, 8),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 9),
+                MinInfInstr::new_01(MINF_STOP, 10),
+                MinInfInstr::new_next01(MINF_MAB, MINF_MRW0, 11),
+                MinInfInstr::new_next01(MINF_MARW0, MINF_TBRW1, 12),
+                MinInfInstr::new_next01(MINF_TBB, MINF_TBRF, 13),
+                MinInfInstr::new_next01(MINF_MARF, MINF_MAB, 14),
+                MinInfInstr::new_next01(MINF_MARW1, MINF_TBB, 15),
+                MinInfInstr::new_01(MINF_STOP2, 0),
+            ],
+            vec![
+                ("code1".to_string(), 7),
+                ("code2".to_string(), 10),
+                ("start".to_string(), 0),
+                ("t1".to_string(), 3),
+                ("t2".to_string(), 13),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+    // next test
+    let mut builder = MISimpleBuilder::new();
+    builder.l("start");
+    builder.l("l0");
+    builder.i(MINF_TBRF);
+    builder.l("l1");
+    builder.i(MINF_TBRF);
+    builder.l("l2");
+    builder.i(MINF_TBRF);
+    builder.l("l3");
+    builder.i(MINF_TBRF);
+    builder.l("l4");
+    builder.i(MINF_TBRF);
+    builder.l("l5");
+    builder.i(MINF_TBRF);
+    builder.l("l6");
+    builder.i((MINF_TBRF, "start"));
+    let mut builder2 = MISimpleBuilder::new();
+    builder2.l("xx1");
+    builder2.i(MINF_MARF);
+    builder2.i(MINF_MAB);
+    builder2.i(MINF_MARW0);
+    let mut builder3 = MISimpleBuilder::new();
+    builder2.l("xx2");
+    builder3.i(MINF_TBRW1);
+    builder3.i(MINF_TBB);
+    builder3.l("xx3");
+    builder3.i(MINF_TBRW0);
+    builder.multi_append([(2, &builder2), (4, &builder3)]);
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_TBRF, MINF_TBRF, 1, 1),
+                (MINF_TBRF, MINF_TBRF, 2, 2).into(),
+                (MINF_MARF, MINF_MARF, 3, 3).into(),
+                (MINF_MAB, MINF_MAB, 4, 4).into(),
+                (MINF_MARW0, MINF_MARW0, 5, 5).into(),
+                (MINF_TBRF, MINF_TBRF, 6, 6).into(),
+                (MINF_TBRF, MINF_TBRF, 7, 7).into(),
+                (MINF_TBRW1, MINF_TBRW1, 8, 8).into(),
+                (MINF_TBB, MINF_TBB, 9, 9).into(),
+                (MINF_TBRW0, MINF_TBRW0, 10, 10).into(),
+                (MINF_TBRF, MINF_TBRF, 11, 11).into(),
+                (MINF_TBRF, MINF_TBRF, 12, 12).into(),
+                (MINF_TBRF, MINF_TBRF, 0, 0).into(),
+            ],
+            vec![
+                ("l0".to_string(), 0),
+                ("l1".to_string(), 1),
+                ("l2".to_string(), 5),
+                ("l3".to_string(), 6),
+                ("l4".to_string(), 10),
+                ("l5".to_string(), 11),
+                ("l6".to_string(), 12),
+                ("start".to_string(), 0),
+                ("xx1".to_string(), 2),
+                ("xx2".to_string(), 5),
+                ("xx3".to_string(), 9),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+    // next test without labels
+    let mut builder = MISimpleBuilder::new();
+    builder.i(MINF_TBRF);
+    builder.i(MINF_TBRF);
+    builder.i(MINF_TBRF);
+    builder.i(MINF_TBRF);
+    builder.i(MINF_TBRF);
+    builder.i(MINF_TBRF);
+    builder.i(MINF_STOP);
+    let mut builder2 = MISimpleBuilder::new();
+    builder2.l("xx1");
+    builder2.i(MINF_MARF);
+    builder2.i(MINF_MAB);
+    builder2.i(MINF_MARW0);
+    let mut builder3 = MISimpleBuilder::new();
+    builder2.l("xx2");
+    builder3.i(MINF_TBRW1);
+    builder3.i(MINF_TBB);
+    builder3.l("xx3");
+    builder3.i(MINF_TBRW0);
+    builder.multi_append([(2, &builder2), (4, &builder3)]);
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_TBRF, MINF_TBRF, 1, 1),
+                (MINF_TBRF, MINF_TBRF, 2, 2).into(),
+                (MINF_MARF, MINF_MARF, 3, 3).into(),
+                (MINF_MAB, MINF_MAB, 4, 4).into(),
+                (MINF_MARW0, MINF_MARW0, 5, 5).into(),
+                (MINF_TBRF, MINF_TBRF, 6, 6).into(),
+                (MINF_TBRF, MINF_TBRF, 7, 7).into(),
+                (MINF_TBRW1, MINF_TBRW1, 8, 8).into(),
+                (MINF_TBB, MINF_TBB, 9, 9).into(),
+                (MINF_TBRW0, MINF_TBRW0, 10, 10).into(),
+                (MINF_TBRF, MINF_TBRF, 11, 11).into(),
+                (MINF_TBRF, MINF_TBRF, 12, 12).into(),
+                (MINF_STOP, MINF_STOP, 0, 0).into(),
+            ],
+            vec![
+                ("xx1".to_string(), 2),
+                ("xx2".to_string(), 5),
+                ("xx3".to_string(), 9),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
+    // label found
+    // next test
+    let mut builder = MISimpleBuilder::new();
+    builder.l("start");
+    builder.l("l0");
+    builder.i(MINF_TBRF);
+    builder.l("l1");
+    builder.i(MINF_TBRF);
+    builder.i((MINF_TBRF, "start"));
+    let mut builder2 = MISimpleBuilder::new();
+    builder2.l("l1");
+    builder2.i(MINF_MARF);
+    builder2.i(MINF_MAB);
+    builder2.i(MINF_MARW0);
+    assert_eq!(
+        Err("Label already exists: l1".to_string()),
+        builder
+            .try_multi_append([(2, &builder2)])
+            .map_err(|x| x.to_string())
+    );
+}

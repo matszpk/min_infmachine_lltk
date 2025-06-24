@@ -137,6 +137,24 @@ pub trait MinInfStateNumTrait {
     fn switch(&mut self, state_num: usize) -> usize;
 }
 
+// Just append code to other self in some position.
+// WARNING: It can be dangerous for code.
+pub trait MinInfMultiAppendTrait {
+    type Error;
+    fn try_multi_append<'a, I>(&mut self, appends: I) -> Result<(), Self::Error>
+    where
+        I: IntoIterator<Item = (usize, &'a Self)>,
+        Self: 'a;
+    fn multi_append<'a, I>(&mut self, appends: I)
+    where
+        I: IntoIterator<Item = (usize, &'a Self)>,
+        Self: 'a,
+        Self::Error: Debug,
+    {
+        self.try_multi_append(appends).unwrap();
+    }
+}
+
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfRel<Label> {
     // If label is none then is relative to current position.
@@ -632,6 +650,98 @@ where
         } else {
             Ok((out_code, out_map))
         }
+    }
+}
+
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum MinInfMultiAppendError {
+    #[error("Label already exists: {0}")]
+    LabelAlreadyExists(String),
+    #[error("Append out of ragne: {0}: {1}")]
+    AppendOutOfRange(usize, usize),
+    #[error("Position out of range: {0} {1}")]
+    OutOfRange(usize, usize),
+}
+
+impl<Label, Instr: Clone> MinInfMultiAppendTrait for MinInfBuilder<Label, Instr>
+where
+    Label: Clone + Debug + PartialEq + Eq + Ord + ToString,
+{
+    type Error = MinInfMultiAppendError;
+    fn try_multi_append<'a, I>(&mut self, appends: I) -> Result<(), Self::Error>
+    where
+        I: IntoIterator<Item = (usize, &'a Self)>,
+        Self: 'a,
+    {
+        let appends = {
+            let mut appends = appends.into_iter().collect::<Vec<_>>();
+            appends.sort_by_key(|(pos, _)| *pos);
+            appends
+        };
+        let mut labels = {
+            let mut labels = self
+                .label_map
+                .iter()
+                .map(|(l, p)| (l.clone(), *p))
+                .collect::<Vec<_>>();
+            labels.sort_by_key(|(_, pos)| *pos);
+            labels
+        };
+        let code_len = self.code.len();
+        let mut cur_pos = 0;
+        let mut shift = 0;
+        let mut new_code = Vec::<Instr>::new();
+        let mut lpos: usize = labels
+            .binary_search_by_key(&0, |(_, pos)| *pos)
+            .unwrap_or_else(|e| e);
+        let mut new_shifts = vec![];
+        // now append instructions
+        for (i, (pos, append)) in appends.iter().enumerate() {
+            if *pos > code_len {
+                return Err(MinInfMultiAppendError::AppendOutOfRange(i, *pos));
+            }
+            let add = append.code.len();
+            new_code.extend_from_slice(&self.code[cur_pos..*pos]);
+            new_shifts.push(new_code.len());
+            new_code.extend_from_slice(&append.code);
+            // labels
+            let nlpos: usize = labels
+                .binary_search_by_key(&pos, |(_, xpos)| xpos)
+                .unwrap_or_else(|e| e);
+            // fix labels
+            for (_, pos) in &mut labels[lpos..nlpos] {
+                *pos = pos
+                    .checked_add(shift)
+                    .ok_or(MinInfMultiAppendError::OutOfRange(*pos, shift))?;
+            }
+            cur_pos = *pos;
+            shift = shift
+                .checked_add(add)
+                .ok_or(MinInfMultiAppendError::OutOfRange(shift, add))?;
+            lpos = nlpos;
+        }
+        for (_, pos) in &mut labels[lpos..] {
+            *pos = pos
+                .checked_add(shift)
+                .ok_or(MinInfMultiAppendError::OutOfRange(*pos, shift))?;
+        }
+        new_code.extend_from_slice(&self.code[cur_pos..]);
+        self.code = new_code;
+        // add labels
+        for ((_, append), new_shift) in appends.into_iter().zip(new_shifts.into_iter()) {
+            for (k, v) in &append.label_map {
+                if self.label_map.contains_key(k) {
+                    return Err(MinInfMultiAppendError::LabelAlreadyExists(k.to_string()));
+                }
+                let new_p = v
+                    .checked_add(new_shift)
+                    .ok_or(MinInfMultiAppendError::OutOfRange(*v, new_shift))?;
+                labels.push((k.clone(), new_p));
+            }
+        }
+        let new_label_map = labels.into_iter().collect::<BTreeMap<_, _>>();
+        self.label_map = new_label_map;
+        Ok(())
     }
 }
 
