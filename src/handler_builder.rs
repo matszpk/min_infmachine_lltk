@@ -3,7 +3,7 @@ use crate::handler::*;
 use crate::*;
 
 use std::cell::{Cell, Ref, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
@@ -77,6 +77,8 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     // routine name of check and fix stack before call LongData.
     ma_ldh_check_name_base: Option<Label>,
     tb_ldh_check_name_base: Option<Label>,
+    ldh_usage: BTreeSet<String>,
+    ldh_starts: Vec<Label>,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
@@ -136,6 +138,8 @@ where
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             ma_ldh_check_name_base: None,
             tb_ldh_check_name_base: None,
+            ldh_usage: BTreeSet::new(),
+            ldh_starts: vec![],
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -161,6 +165,8 @@ where
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             ma_ldh_check_name_base: ma_ldh_check_name_base.map(|l| l.into()),
             tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
+            ldh_usage: BTreeSet::new(),
+            ldh_starts: vec![],
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -177,6 +183,8 @@ where
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             ma_ldh_check_name_base: None,
             tb_ldh_check_name_base: None,
+            ldh_usage: BTreeSet::new(),
+            ldh_starts: vec![],
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -201,12 +209,14 @@ where
             data_handler_map: Rc::new(RefCell::new(BTreeMap::new())),
             ma_ldh_check_name_base: ma_ldh_check_name_base.map(|l| l.into()),
             tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
+            ldh_usage: BTreeSet::new(),
+            ldh_starts: vec![],
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
     }
 
-    fn new_with_routine_map(&self, b: Builder) -> Self {
+    fn new_with_routine_map(&self, b: Builder, routine_labels: Vec<Label>) -> Self {
         Self {
             b,
             routine_map: self.routine_map.clone(),
@@ -217,6 +227,8 @@ where
             data_handler_map: self.data_handler_map.clone(),
             ma_ldh_check_name_base: self.ma_ldh_check_name_base.clone(),
             tb_ldh_check_name_base: self.tb_ldh_check_name_base.clone(),
+            ldh_usage: BTreeSet::new(),
+            ldh_starts: routine_labels.to_vec(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -466,6 +478,7 @@ where
     where
         Label: From<L>,
     {
+        self.ldh_usage.insert(hname.to_string());
         self.try_add_longdata(hname, data, jump).unwrap()
     }
 
@@ -660,11 +673,12 @@ where
             }
             let rh = RoutineHandler::new(name, temp_buffer, true);
             let ret_label = rh.jump_to_return();
+            let routine_labels = rh.routine_labels().to_vec();
             rm.insert(
                 name.to_string(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb)),
+                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
                 ),
             );
             ret_label
@@ -707,11 +721,12 @@ where
             }
             let rh = RoutineHandler::new_l(name, temp_buffer, true);
             let ret_label = rh.jump_to_return();
+            let routine_labels = rh.routine_labels().to_vec();
             rm.insert(
                 name_s.clone(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb)),
+                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
                 ),
             );
             ret_label
@@ -754,11 +769,12 @@ where
             }
             let rh = RoutineHandler::new_l(name, temp_buffer, true);
             let ret_label = rh.jump_to_return();
+            let routine_labels = rh.routine_labels().to_vec();
             rm.insert(
                 name_s.clone(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb)),
+                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
                 ),
             );
             ret_label
@@ -800,11 +816,12 @@ where
             }
             let rh = RoutineHandler::new_with_labels(name, rlabels, temp_buffer, true);
             let ret_label = rh.jump_to_return();
+            let routine_labels = rh.routine_labels().to_vec();
             rm.insert(
                 name.to_string(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb)),
+                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
                 ),
             );
             ret_label
@@ -849,11 +866,12 @@ where
             }
             let rh = RoutineHandler::new_with_labels_l(name, rlabels, temp_buffer, true);
             let ret_label = rh.jump_to_return();
+            let routine_labels = rh.routine_labels().to_vec();
             rm.insert(
                 name.to_string(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb)),
+                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
                 ),
             );
             ret_label
@@ -1435,6 +1453,7 @@ where
         if let Some(ldh) =
             Ref::filter_map(self.longdata_handler_map.borrow(), |ldhm| ldhm.get(hname)).ok()
         {
+            self.ldh_usage.insert(hname.to_string());
             let rh = {
                 let ldh = ldh.borrow();
                 let rname = if ldh.temp_buffer() {
@@ -1495,6 +1514,7 @@ where
         if let Some(ldh) =
             Ref::filter_map(self.longdata_handler_map.borrow(), |ldhm| ldhm.get(hname)).ok()
         {
+            self.ldh_usage.insert(hname.to_string());
             let rh = {
                 let ldh = ldh.borrow();
                 let rname = if ldh.temp_buffer() {
@@ -1528,6 +1548,7 @@ where
             if let Some(ldh2) =
                 Ref::filter_map(self.longdata_handler_map.borrow(), |ldhm| ldhm.get(hname2)).ok()
             {
+                self.ldh_usage.insert(hname2.to_string());
                 let rh2 = {
                     let ldh = ldh2.borrow();
                     let rname = if ldh.temp_buffer() {
