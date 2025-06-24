@@ -655,6 +655,8 @@ where
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfMultiAppendError {
+    #[error("Position duplicates")]
+    PositionDuplicates,
     #[error("Label already exists: {0}")]
     LabelAlreadyExists(String),
     #[error("Append out of ragne: {0}: {1}")]
@@ -676,6 +678,11 @@ where
         let appends = {
             let mut appends = appends.into_iter().collect::<Vec<_>>();
             appends.sort_by_key(|(pos, _)| *pos);
+            let old_appends_len = appends.len();
+            appends.dedup_by_key(|(pos, _)| *pos);
+            if old_appends_len != appends.len() {
+                return Err(MinInfMultiAppendError::PositionDuplicates);
+            }
             appends
         };
         let mut labels = {
