@@ -2004,22 +2004,33 @@ where
                 vec![0]
             };
             // generate code in bew builder (callb)
-            let mut callb = self.new_with_builder(Builder::default());
-            for (ldh_name, tb) in used_ldhs {
-                let check_fix_name = ldh_check_name2(
-                    &ldh_name,
-                    if tb {
-                        self.tb_ldh_check_name_base.as_ref().unwrap()
-                    } else {
-                        self.ma_ldh_check_name_base.as_ref().unwrap()
-                    },
-                );
-                callb
-                    .try_call_01(&check_fix_name.to_string(), MINF_MR)
-                    .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
-            }
+            let callbs = ldh_pos_list
+                .iter()
+                .map(|_| {
+                    let mut callb = self.new_with_builder(Builder::default());
+                    for (ldh_name, tb) in &used_ldhs {
+                        let check_fix_name = ldh_check_name2(
+                            &ldh_name,
+                            if *tb {
+                                self.tb_ldh_check_name_base.as_ref().unwrap()
+                            } else {
+                                self.ma_ldh_check_name_base.as_ref().unwrap()
+                            },
+                        );
+                        callb
+                            .try_call_01(&check_fix_name.to_string(), MINF_MR)
+                            .map_err(|e| HandlerBuilderToCodeError::CallError(e))?;
+                    }
+                    Ok(callb)
+                })
+                .collect::<Result<Vec<_>, _>>()?;
             self.b
-                .try_multi_append(ldh_pos_list.into_iter().map(|pos| (pos, &callb.b)))
+                .try_multi_append(
+                    ldh_pos_list
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, pos)| (pos, &callbs[i].b)),
+                )
                 .map_err(|e| HandlerBuilderToCodeError::MultiAppend(e))?;
         }
         Ok(())
