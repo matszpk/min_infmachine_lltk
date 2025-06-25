@@ -699,7 +699,7 @@ where
         let mut shift = 0;
         let mut new_code = Vec::<Instr>::new();
         let mut lpos = labels
-            .binary_search_by_key(&1, |(_, pos)| *pos)
+            .binary_search_by_key(&0, |(_, pos)| *pos)
             .unwrap_or_else(|e| e);
         let mut new_shifts = vec![];
         // now append instructions
