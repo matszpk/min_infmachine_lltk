@@ -1822,6 +1822,68 @@ fn test_min_inf_builder_multi_append() {
         )),
         builder.try_to_code().map_err(|x| x.to_string())
     );
+    // next test
+    let mut builder = MISimpleBuilder::new();
+    builder.l("start");
+    builder.l("l6");
+    builder.i(MINF_TBRF);
+    builder.l("l5");
+    builder.i(MINF_TBRF);
+    builder.l("l4");
+    builder.i(MINF_TBRF);
+    builder.l("l3");
+    builder.i(MINF_TBRF);
+    builder.l("l2");
+    builder.i(MINF_TBRF);
+    builder.l("l1");
+    builder.i(MINF_TBRF);
+    builder.l("l0");
+    builder.i((MINF_TBRF, "start"));
+    let mut builder2 = MISimpleBuilder::new();
+    builder2.l("xx1");
+    builder2.i(MINF_MARF);
+    builder2.i(MINF_MAB);
+    builder2.i(MINF_MARW0);
+    let mut builder3 = MISimpleBuilder::new();
+    builder3.l("xx2");
+    builder3.i(MINF_TBRW1);
+    builder3.i(MINF_TBB);
+    builder3.l("xx3");
+    builder3.i(MINF_TBRW0);
+    builder.multi_append([(2, &builder2), (4, &builder3)]);
+    assert_eq!(
+        Ok((
+            vec![
+                MinInfInstr::new(MINF_TBRF, MINF_TBRF, 1, 1),
+                (MINF_TBRF, MINF_TBRF, 2, 2).into(),
+                (MINF_MARF, MINF_MARF, 3, 3).into(),
+                (MINF_MAB, MINF_MAB, 4, 4).into(),
+                (MINF_MARW0, MINF_MARW0, 5, 5).into(),
+                (MINF_TBRF, MINF_TBRF, 6, 6).into(),
+                (MINF_TBRF, MINF_TBRF, 7, 7).into(),
+                (MINF_TBRW1, MINF_TBRW1, 8, 8).into(),
+                (MINF_TBB, MINF_TBB, 9, 9).into(),
+                (MINF_TBRW0, MINF_TBRW0, 10, 10).into(),
+                (MINF_TBRF, MINF_TBRF, 11, 11).into(),
+                (MINF_TBRF, MINF_TBRF, 12, 12).into(),
+                (MINF_TBRF, MINF_TBRF, 0, 0).into(),
+            ],
+            vec![
+                ("l0".to_string(), 12),
+                ("l1".to_string(), 11),
+                ("l2".to_string(), 7),
+                ("l3".to_string(), 6),
+                ("l4".to_string(), 2),
+                ("l5".to_string(), 1),
+                ("l6".to_string(), 0),
+                ("start".to_string(), 0),
+                ("xx1".to_string(), 2),
+                ("xx2".to_string(), 7),
+                ("xx3".to_string(), 9),
+            ]
+        )),
+        builder.try_to_code().map_err(|x| x.to_string())
+    );
     // next test without labels
     let mut builder = MISimpleBuilder::new();
     builder.i(MINF_TBRF);
