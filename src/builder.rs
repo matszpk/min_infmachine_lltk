@@ -699,7 +699,7 @@ where
         let mut shift = 0;
         let mut new_code = Vec::<Instr>::new();
         let mut lpos = labels
-            .binary_search_by_key(&0, |(_, pos)| *pos)
+            .binary_search_by_key(&1, |(_, pos)| *pos)
             .unwrap_or_else(|e| e);
         let mut new_shifts = vec![];
         // now append instructions
@@ -712,8 +712,11 @@ where
             new_shifts.push(new_code.len());
             new_code.extend_from_slice(&append.code);
             // labels
+            let next_pos = pos
+                .checked_add(1)
+                .ok_or(MinInfMultiAppendError::OutOfRange(*pos, 1))?;
             let nlpos = labels
-                .binary_search_by_key(pos, |(_, xpos)| *xpos)
+                .binary_search_by_key(&next_pos, |(_, xpos)| *xpos)
                 .unwrap_or_else(|e| e);
             // fix labels
             for (_, pos) in &mut labels[lpos..nlpos] {
