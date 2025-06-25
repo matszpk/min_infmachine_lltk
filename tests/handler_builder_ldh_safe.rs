@@ -491,6 +491,10 @@ fn test_handler_builder_longdata_safe_ldh() {
         ),
         builder.to_code()
     );
+}
+
+#[test]
+fn test_handler_builder_longdata_safe_ldh_req_bits_checks() {
     // with temp_buffer return_bits=2. 5 - 2*2 = 1 - generates 1 extra bit in stack to check.
     let mut builder = mi_simple_hbuilder_new_safe_ldh(None, Some(2), Some("ma_check_fix"), None);
     builder.add_longdata_handler("md", false, 1);
@@ -1558,6 +1562,131 @@ fn test_handler_builder_longdata_safe_ldh() {
                 ("tb_chunk_bbaabaab_32_0_putret_x_0".to_string(), 173),
                 ("tb_chunk_bbaabaab_32_return".to_string(), 174),
                 ("tb_next_0".to_string(), 2),
+            ]
+        ),
+        builder.to_code()
+    );
+}
+
+#[test]
+fn test_handler_builder_longdata_safe_ldh_ldh_start() {
+    // with ldh_start - position where put check_fix call
+    let mut builder = mi_simple_hbuilder_new_1_safe_ldh(None, Some("ma_check_fix"), None);
+    builder.add_longdata_handler("md", false, 1);
+    builder.i(MINF_MARW0);
+    builder.i(MINF_TBRW0);
+    builder.ldh_start("mystart");
+    builder.l("mystart");
+    builder.ld_call_01("md", (&[143, 54], 0, 0), MINF_MR);
+    builder.i(MINF_STOP);
+    {
+        let (func1b, ret) = builder.add_routine("ma_check_fix", true);
+        let mut func1b = func1b.borrow_mut();
+        func1b.i(MINF_MR);
+        func1b.i(MINF_TBRF);
+        func1b.i(MINF_TBB);
+        func1b.i((MINF_TBRW1, MINF_TBRW0, ret));
+    }
+    assert_eq!(
+        (
+            vec![
+                MinInfInstr::new(MINF_MARW0, MINF_MARW0, 1, 1).into(),
+                (MINF_TBRW0, MINF_TBRW0, 2, 2).into(),
+                (MINF_MR, MINF_MR, 53, 53).into(),
+                (MINF_MR, MINF_MR, 49, 49).into(),
+                (MINF_STOP, MINF_STOP, 5, 5).into(),
+                (MINF_MARW1, MINF_MARW1, 6, 6).into(),
+                (MINF_MARF, MINF_MARF, 7, 7).into(),
+                (MINF_MARW1, MINF_MARW1, 8, 8).into(),
+                (MINF_MARF, MINF_MARF, 9, 9).into(),
+                (MINF_MARW0, MINF_MARW0, 10, 10).into(),
+                (MINF_MARF, MINF_MARF, 11, 11).into(),
+                (MINF_MARW0, MINF_MARW0, 12, 12).into(),
+                (MINF_MARF, MINF_MARF, 14, 14).into(),
+                (MINF_MR, MINF_MR, 5, 5).into(),
+                (MINF_MR, MINF_MR, 46, 46).into(),
+                (MINF_MARW0, MINF_MARW0, 16, 16).into(),
+                (MINF_MARF, MINF_MARF, 17, 17).into(),
+                (MINF_MARW1, MINF_MARW1, 18, 18).into(),
+                (MINF_MARF, MINF_MARF, 19, 19).into(),
+                (MINF_MARW1, MINF_MARW1, 20, 20).into(),
+                (MINF_MARF, MINF_MARF, 21, 21).into(),
+                (MINF_MARW0, MINF_MARW0, 22, 22).into(),
+                (MINF_MARF, MINF_MARF, 24, 24).into(),
+                (MINF_MR, MINF_MR, 15, 15).into(),
+                (MINF_MR, MINF_MR, 13, 13).into(),
+                (MINF_MARW0, MINF_MARW0, 26, 26).into(),
+                (MINF_MARF, MINF_MARF, 27, 27).into(),
+                (MINF_MARW0, MINF_MARW0, 28, 28).into(),
+                (MINF_MARF, MINF_MARF, 29, 29).into(),
+                (MINF_MARW0, MINF_MARW0, 30, 30).into(),
+                (MINF_MARF, MINF_MARF, 31, 31).into(),
+                (MINF_MARW1, MINF_MARW1, 32, 32).into(),
+                (MINF_MARF, MINF_MARF, 34, 34).into(),
+                (MINF_MR, MINF_MR, 25, 25).into(),
+                (MINF_MR, MINF_MR, 48, 48).into(),
+                (MINF_MARW1, MINF_MARW1, 36, 36).into(),
+                (MINF_MARF, MINF_MARF, 37, 37).into(),
+                (MINF_MARW1, MINF_MARW1, 38, 38).into(),
+                (MINF_MARF, MINF_MARF, 39, 39).into(),
+                (MINF_MARW1, MINF_MARW1, 40, 40).into(),
+                (MINF_MARF, MINF_MARF, 41, 41).into(),
+                (MINF_MARW1, MINF_MARW1, 42, 42).into(),
+                (MINF_MARF, MINF_MARF, 44, 44).into(),
+                (MINF_MR, MINF_MR, 35, 35).into(),
+                (MINF_MR, MINF_MR, 33, 33).into(),
+                (MINF_MR, MINF_MR, 23, 23).into(),
+                (MINF_MR, MINF_MR, 50, 50).into(),
+                (MINF_MR, MINF_MR, 43, 43).into(),
+                (MINF_MR, MINF_MR, 45, 45).into(),
+                (MINF_MR, MINF_MR, 47, 47).into(),
+                (MINF_MR, MINF_MR, 4, 4).into(),
+                (MINF_MR, MINF_MR, 55, 55).into(),
+                (MINF_MR, MINF_MR, 66, 66).into(),
+                (MINF_MR, MINF_MR, 59, 59).into(),
+                (MINF_MR, MINF_MR, 3, 3).into(),
+                (MINF_MR, MINF_MR, 56, 56).into(),
+                (MINF_TBRF, MINF_TBRF, 57, 57).into(),
+                (MINF_TBB, MINF_TBB, 58, 58).into(),
+                (MINF_TBRW1, MINF_TBRW0, 52, 52).into(),
+                (MINF_MARW1, MINF_MARW1, 60, 60).into(),
+                (MINF_MARF, MINF_MARF, 61, 61).into(),
+                (MINF_MARW0, MINF_MARW0, 62, 62).into(),
+                (MINF_MARF, MINF_MARF, 63, 63).into(),
+                (MINF_MARW1, MINF_MARW1, 64, 64).into(),
+                (MINF_MARF, MINF_MARF, 65, 65).into(),
+                (MINF_MR, MINF_MR, 51, 51).into(),
+                (MINF_MR, MINF_MR, 54, 54).into(),
+            ],
+            vec![
+                ("ma_check_fix".to_string(), 55),
+                ("ma_check_fix:md".to_string(), 59),
+                ("ma_check_fix:md_0_putret_x_0".to_string(), 53),
+                ("ma_check_fix:md_after_ret_0".to_string(), 3),
+                ("ma_check_fix:md_return".to_string(), 54),
+                ("ma_check_fix_0_putret_x_0".to_string(), 51),
+                ("ma_check_fix_after_ret_0".to_string(), 66),
+                ("ma_check_fix_return".to_string(), 52),
+                ("md_chunk_368f_16_0_putret_x_0".to_string(), 49),
+                ("md_chunk_368f_16_return".to_string(), 50),
+                ("md_chunk_36_8_0_putret_x_0".to_string(), 45),
+                ("md_chunk_36_8_return".to_string(), 46),
+                ("md_chunk_3_4".to_string(), 5),
+                ("md_chunk_3_4_0_putret_x_0".to_string(), 13),
+                ("md_chunk_3_4_return".to_string(), 14),
+                ("md_chunk_6_4".to_string(), 15),
+                ("md_chunk_6_4_0_putret_x_0".to_string(), 23),
+                ("md_chunk_6_4_return".to_string(), 24),
+                ("md_chunk_8_4".to_string(), 25),
+                ("md_chunk_8_4_0_putret_x_0".to_string(), 33),
+                ("md_chunk_8_4_return".to_string(), 34),
+                ("md_chunk_8f_8_0_putret_x_0".to_string(), 47),
+                ("md_chunk_8f_8_return".to_string(), 48),
+                ("md_chunk_f_4".to_string(), 35),
+                ("md_chunk_f_4_0_putret_x_0".to_string(), 43),
+                ("md_chunk_f_4_return".to_string(), 44),
+                ("md_next_0".to_string(), 4),
+                ("mystart".to_string(), 2),
             ]
         ),
         builder.to_code()
