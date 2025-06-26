@@ -524,6 +524,8 @@ where
         self.try_ldh_check_fix_name(name).unwrap()
     }
 
+    // Set place where LongDataHandler check and fix routine for stack will be appended
+    // to make checks in code in builder.
     pub fn try_ldh_start<L>(&mut self, label: L) -> Result<(), HandlerBuilderError<()>>
     where
         Label: From<L>,
