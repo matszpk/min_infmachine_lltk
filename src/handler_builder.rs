@@ -59,7 +59,7 @@ pub enum HBLongDataCallError<LAE, BAE> {
 
 pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     pub b: Builder,
-    routine_map: Rc<RefCell<BTreeMap<String, (RefCell<RoutineHandler<Label>>, RefCell<Self>)>>>,
+    routine_map: Rc<RefCell<BTreeMap<String, (RefCell<RoutineHandler<Label>>, Rc<RefCell<Self>>)>>>,
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
     // indjump_map - map of indirect jumps
@@ -254,7 +254,7 @@ where
 
     pub fn routine_map(
         &self,
-    ) -> Ref<BTreeMap<String, (RefCell<RoutineHandler<Label>>, RefCell<Self>)>> {
+    ) -> Ref<BTreeMap<String, (RefCell<RoutineHandler<Label>>, Rc<RefCell<Self>>)>> {
         self.routine_map.borrow()
     }
     pub fn indjump_map(&self) -> Ref<BTreeMap<String, IndirectJumpHandler<Label>>> {
@@ -693,7 +693,7 @@ where
         temp_buffer: bool,
         rb: Builder,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     > {
         let ret_label = {
@@ -708,16 +708,12 @@ where
                 name.to_string(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
+                    Rc::new(RefCell::new(self.new_with_routine_map(rb, routine_labels))),
                 ),
             );
             ret_label
         };
-        let newrb = Ref::filter_map(self.routine_map.borrow(), |rm| {
-            rm.get(name).map(|(_, nrb)| nrb)
-        })
-        .map_err(|_| ())
-        .unwrap();
+        let newrb = self.routine_map.borrow().get(name).unwrap().1.clone();
         newrb.borrow_mut().try_add_label(name.to_string())?;
         Ok((newrb, ret_label))
     }
@@ -727,7 +723,7 @@ where
         name: &str,
         temp_buffer: bool,
         rb: Builder,
-    ) -> (Ref<RefCell<Self>>, Label) {
+    ) -> (Rc<RefCell<Self>>, Label) {
         self.try_add_routine_x(name, temp_buffer, rb).unwrap()
     }
 
@@ -737,7 +733,7 @@ where
         temp_buffer: bool,
         rb: Builder,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     >
     where
@@ -756,16 +752,12 @@ where
                 name_s.clone(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
+                    Rc::new(RefCell::new(self.new_with_routine_map(rb, routine_labels))),
                 ),
             );
             ret_label
         };
-        let newrb = Ref::filter_map(self.routine_map.borrow(), |rm| {
-            rm.get(&name_s).map(|(_, nrb)| nrb)
-        })
-        .map_err(|_| ())
-        .unwrap();
+        let newrb = self.routine_map.borrow().get(&name_s).unwrap().1.clone();
         newrb.borrow_mut().try_add_label(name_s)?;
         Ok((newrb, ret_label))
     }
@@ -775,7 +767,7 @@ where
         name: L,
         temp_buffer: bool,
         rb: Builder,
-    ) -> (Ref<RefCell<Self>>, Label)
+    ) -> (Rc<RefCell<Self>>, Label)
     where
         Label: From<L>,
     {
@@ -788,7 +780,7 @@ where
         temp_buffer: bool,
         rb: Builder,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     > {
         let name_s = name.clone().to_string();
@@ -804,16 +796,12 @@ where
                 name_s.clone(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
+                    Rc::new(RefCell::new(self.new_with_routine_map(rb, routine_labels))),
                 ),
             );
             ret_label
         };
-        let newrb = Ref::filter_map(self.routine_map.borrow(), |rm| {
-            rm.get(&name_s).map(|(_, nrb)| nrb)
-        })
-        .map_err(|_| ())
-        .unwrap();
+        let newrb = self.routine_map.borrow().get(&name_s).unwrap().1.clone();
         newrb.borrow_mut().try_add_label(name_s)?;
         Ok((newrb, ret_label))
     }
@@ -823,7 +811,7 @@ where
         name: Label,
         temp_buffer: bool,
         rb: Builder,
-    ) -> (Ref<RefCell<Self>>, Label) {
+    ) -> (Rc<RefCell<Self>>, Label) {
         self.try_add_routine_x_ll(name, temp_buffer, rb).unwrap()
     }
 
@@ -836,7 +824,7 @@ where
         temp_buffer: bool,
         rb: Builder,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     > {
         let ret_label = {
@@ -851,16 +839,12 @@ where
                 name.to_string(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
+                    Rc::new(RefCell::new(self.new_with_routine_map(rb, routine_labels))),
                 ),
             );
             ret_label
         };
-        let newrb = Ref::filter_map(self.routine_map.borrow(), |rm| {
-            rm.get(name).map(|(_, nrb)| nrb)
-        })
-        .map_err(|_| ())
-        .unwrap();
+        let newrb = self.routine_map.borrow().get(name).unwrap().1.clone();
         newrb.borrow_mut().try_add_label(name.to_string())?;
         Ok((newrb, ret_label))
     }
@@ -871,7 +855,7 @@ where
         rlabels: I,
         temp_buffer: bool,
         rb: Builder,
-    ) -> (Ref<RefCell<Self>>, Label) {
+    ) -> (Rc<RefCell<Self>>, Label) {
         self.try_add_routine_x_with_labels(name, rlabels, temp_buffer, rb)
             .unwrap()
     }
@@ -883,7 +867,7 @@ where
         temp_buffer: bool,
         rb: Builder,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     >
     where
@@ -901,16 +885,12 @@ where
                 name.to_string(),
                 (
                     RefCell::new(rh),
-                    RefCell::new(self.new_with_routine_map(rb, routine_labels)),
+                    Rc::new(RefCell::new(self.new_with_routine_map(rb, routine_labels))),
                 ),
             );
             ret_label
         };
-        let newrb = Ref::filter_map(self.routine_map.borrow(), |rm| {
-            rm.get(name).map(|(_, nrb)| nrb)
-        })
-        .map_err(|_| ())
-        .unwrap();
+        let newrb = self.routine_map.borrow().get(name).unwrap().1.clone();
         newrb.borrow_mut().try_add_label(name.to_string())?;
         Ok((newrb, ret_label))
     }
@@ -921,7 +901,7 @@ where
         rlabels: I,
         temp_buffer: bool,
         rb: Builder,
-    ) -> (Ref<RefCell<Self>>, Label)
+    ) -> (Rc<RefCell<Self>>, Label)
     where
         Label: From<L>,
     {
@@ -947,13 +927,13 @@ where
         name: &str,
         temp_buffer: bool,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     > {
         self.try_add_routine_x(name, temp_buffer, Builder::default())
     }
 
-    pub fn add_routine(&mut self, name: &str, temp_buffer: bool) -> (Ref<RefCell<Self>>, Label) {
+    pub fn add_routine(&mut self, name: &str, temp_buffer: bool) -> (Rc<RefCell<Self>>, Label) {
         self.add_routine_x(name, temp_buffer, Builder::default())
     }
 
@@ -962,7 +942,7 @@ where
         name: L,
         temp_buffer: bool,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     >
     where
@@ -975,7 +955,7 @@ where
         &mut self,
         name: L,
         temp_buffer: bool,
-    ) -> (Ref<RefCell<Self>>, Label)
+    ) -> (Rc<RefCell<Self>>, Label)
     where
         Label: From<L>,
     {
@@ -987,17 +967,13 @@ where
         name: Label,
         temp_buffer: bool,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     > {
         self.try_add_routine_x_ll(name, temp_buffer, Builder::default())
     }
 
-    pub fn add_routine_ll(
-        &mut self,
-        name: Label,
-        temp_buffer: bool,
-    ) -> (Ref<RefCell<Self>>, Label) {
+    pub fn add_routine_ll(&mut self, name: Label, temp_buffer: bool) -> (Rc<RefCell<Self>>, Label) {
         self.add_routine_x_ll(name, temp_buffer, Builder::default())
     }
 
@@ -1007,7 +983,7 @@ where
         rlabels: I,
         temp_buffer: bool,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     > {
         self.try_add_routine_x_with_labels(name, rlabels, temp_buffer, Builder::default())
@@ -1018,7 +994,7 @@ where
         name: &str,
         rlabels: I,
         temp_buffer: bool,
-    ) -> (Ref<RefCell<Self>>, Label) {
+    ) -> (Rc<RefCell<Self>>, Label) {
         self.add_routine_x_with_labels(name, rlabels, temp_buffer, Builder::default())
     }
 
@@ -1028,7 +1004,7 @@ where
         rlabels: I,
         temp_buffer: bool,
     ) -> Result<
-        (Ref<RefCell<Self>>, Label),
+        (Rc<RefCell<Self>>, Label),
         HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>,
     >
     where
@@ -1042,7 +1018,7 @@ where
         name: &str,
         rlabels: I,
         temp_buffer: bool,
-    ) -> (Ref<RefCell<Self>>, Label)
+    ) -> (Rc<RefCell<Self>>, Label)
     where
         Label: From<L>,
     {
@@ -2189,7 +2165,7 @@ where
         }
         for (name, rb) in rbs {
             self.b
-                .join(rb.into_inner().b)
+                .join(Rc::into_inner(rb).unwrap().into_inner().b)
                 .map_err(|e| HandlerBuilderToCodeError::Join(name, e))?;
         }
         self.b
