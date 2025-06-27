@@ -137,6 +137,7 @@ where
         }
     }
 
+    // Creator provides check fix for LongDatahandler.
     pub fn new_safe_ldh<L>(
         b: Builder,
         ma_return_bits: Option<usize>,
@@ -182,6 +183,7 @@ where
         }
     }
 
+    // Creator provides check fix for LongDatahandler.
     pub fn new_1_safe_ldh<L>(
         b: Builder,
         return_bits: Option<usize>,
