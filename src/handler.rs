@@ -137,6 +137,7 @@ where
         Self::new_l(name, true, true)
     }
 
+    // Create routine handler for routine with multiple entries (labels)
     pub fn new_with_labels<I>(name: &str, rlabels: I, temp_buffer: bool, forward: bool) -> Self
     where
         I: IntoIterator<Item = Label>,
@@ -151,6 +152,7 @@ where
         }
     }
 
+    // Create routine handler for routine with multiple entries (labels)
     pub fn new_with_labels_l<L, I>(name: &str, rlabels: I, temp_buffer: bool, forward: bool) -> Self
     where
         I: IntoIterator<Item = L>,
