@@ -71,6 +71,7 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     tb_ldh_check_name_base: Option<Label>,
     ldh_usage: BTreeSet<String>,
     ldh_starts: Vec<Label>,
+    once_indjump_counter: u128,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
@@ -132,6 +133,7 @@ where
             tb_ldh_check_name_base: None,
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
+            once_indjump_counter: 0,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -160,6 +162,7 @@ where
             tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
+            once_indjump_counter: 0,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -178,6 +181,7 @@ where
             tb_ldh_check_name_base: None,
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
+            once_indjump_counter: 0,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -205,6 +209,7 @@ where
             tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
+            once_indjump_counter: 0,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -223,6 +228,7 @@ where
             tb_ldh_check_name_base: self.tb_ldh_check_name_base.clone(),
             ldh_usage: BTreeSet::new(),
             ldh_starts: routine_labels.to_vec(),
+            once_indjump_counter: self.once_indjump_counter,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -241,6 +247,7 @@ where
             tb_ldh_check_name_base: self.tb_ldh_check_name_base.clone(),
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
+            once_indjump_counter: self.once_indjump_counter,
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -413,6 +420,154 @@ where
 
     pub fn has_indjump(&self, name: &str) -> bool {
         self.indjump_map.borrow().contains_key(name)
+    }
+}
+
+impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
+where
+    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    MinInfRel<Label>: From<Label>,
+    Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
+    PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
+{
+    // suffix _jb - with jump_bits
+    // once indirect jumps
+    pub fn try_once_indjump_jb<I: IntoIterator<Item = Label>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+        jump_bits: Option<usize>,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            IndirectJumpHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        let name = format!("__hb_once_indjump_{}", self.once_indjump_counter);
+        self.once_indjump_counter += 1;
+        let indjump = IndirectJumpHandler::new(&name, labels, temp_buffer, reuse);
+        indjump.try_install::<_, PutInstr>(jump_bits, &mut self.b)?;
+        Ok(())
+    }
+
+    pub fn try_once_indjump_jb_l<L, I: IntoIterator<Item = L>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+        jump_bits: Option<usize>,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            IndirectJumpHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    >
+    where
+        Label: From<L>,
+    {
+        let name = format!("__hb_once_indjump_{}", self.once_indjump_counter);
+        self.once_indjump_counter += 1;
+        let indjump = IndirectJumpHandler::new_ll(name, labels, temp_buffer, reuse);
+        indjump.try_install::<_, PutInstr>(jump_bits, &mut self.b)?;
+        Ok(())
+    }
+
+    pub fn once_indjump_jb<I: IntoIterator<Item = Label>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+        jump_bits: Option<usize>,
+    ) where
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+        <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
+    {
+        self.try_once_indjump_jb(labels, temp_buffer, reuse, jump_bits)
+            .unwrap();
+    }
+
+    pub fn once_indjump_jb_l<L, I: IntoIterator<Item = L>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+        jump_bits: Option<usize>,
+    ) where
+        Label: From<L>,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+        <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
+    {
+        self.try_once_indjump_jb_l(labels, temp_buffer, reuse, jump_bits)
+            .unwrap();
+    }
+
+    pub fn try_once_indjump<I: IntoIterator<Item = Label>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            IndirectJumpHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    > {
+        self.try_once_indjump_jb(labels, temp_buffer, reuse, None)
+    }
+
+    pub fn try_once_indjump_l<L, I: IntoIterator<Item = L>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) -> Result<
+        (),
+        HandlerBuilderError<
+            IndirectJumpHandlerError<
+                <Builder as MinInfLabelTrait<Label>>::Error,
+                <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error,
+            >,
+        >,
+    >
+    where
+        Label: From<L>,
+    {
+        self.try_once_indjump_jb_l(labels, temp_buffer, reuse, None)
+    }
+
+    pub fn once_indjump<I: IntoIterator<Item = Label>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) where
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+        <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
+    {
+        self.try_once_indjump(labels, temp_buffer, reuse).unwrap();
+    }
+
+    pub fn once_indjump_l<L, I: IntoIterator<Item = L>>(
+        &mut self,
+        labels: I,
+        temp_buffer: bool,
+        reuse: bool,
+    ) where
+        Label: From<L>,
+        <Builder as MinInfLabelTrait<Label>>::Error: Debug,
+        <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
+    {
+        self.try_once_indjump_l(labels, temp_buffer, reuse).unwrap();
     }
 }
 
