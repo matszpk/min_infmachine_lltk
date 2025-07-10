@@ -1859,6 +1859,15 @@ fn test_multi_long_data_handler_run() {
                         7,
                     ),
                 ],
+                vec![
+                    (&[0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xbb][..], 0x0a, 4),
+                    (
+                        &[0xab, 0xba, 0xab, 0xbb, 0xca, 0x3b, 0x3a, 0xda][..],
+                        0x1a,
+                        5,
+                    ),
+                    (&[0x00, 0x00, 0x23, 0x34, 0xad, 0x33, 0xba][..], 0x4b, 6),
+                ],
             ] {
                 run_multi_long_data_handler_run_test(temp_buffer, per_bits, datas);
             }
@@ -1925,6 +1934,18 @@ fn test_multi_long_data_handler_max_ret_bits() {
                         ),
                     ],
                     4,
+                ),
+                (
+                    vec![
+                        (&[0xaa, 0xaa, 0xaa, 0xaa, 0xaa, 0xbb][..], 0x0a, 4),
+                        (
+                            &[0xab, 0xba, 0xab, 0xbb, 0xca, 0x3b, 0x3a, 0xda][..],
+                            0x1a,
+                            5,
+                        ),
+                        (&[0x00, 0x00, 0x23, 0x34, 0xad, 0x33, 0xba][..], 0x4b, 6),
+                    ],
+                    7,
                 ),
             ] {
                 assert_eq!(
