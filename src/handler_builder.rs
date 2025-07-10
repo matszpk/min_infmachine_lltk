@@ -72,6 +72,7 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     ldh_usage: BTreeSet<String>,
     ldh_starts: Vec<Label>,
     once_indjump_counter: u128,
+    sep: Label,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
 }
@@ -87,7 +88,7 @@ pub enum HandlerBuilderSkipError<BAE> {
 impl<Builder: Default, Label, Instr, PutInstr> Default
     for HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    Label: Clone + From<Label> + From<String> + DefaultSep + std::fmt::Display,
     MinInfRel<Label>: From<Label>,
 {
     fn default() -> Self {
@@ -95,29 +96,33 @@ where
     }
 }
 
-fn ldh_check_name<Label>(ldh: &LongDataHandler<Label>, ldh_check_name_base: &Label) -> Label
+fn ldh_check_name<Label>(
+    ldh: &LongDataHandler<Label>,
+    sep: &Label,
+    ldh_check_name_base: &Label,
+) -> Label
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display + DefaultSep + LabelJoin,
+    Label: Clone + From<Label> + From<String> + std::fmt::Display + LabelJoin,
 {
     let mut name = ldh_check_name_base.clone();
-    name.label_join(&Label::default_sep());
+    name.label_join(&sep);
     name.label_join(ldh.name());
     name
 }
 
-fn ldh_check_name2<Label>(ldh_name: &String, ldh_check_name_base: &Label) -> Label
+fn ldh_check_name2<Label>(ldh_name: &String, sep: &Label, ldh_check_name_base: &Label) -> Label
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display + DefaultSep + LabelJoin,
+    Label: Clone + From<Label> + From<String> + std::fmt::Display + LabelJoin,
 {
     let mut name = ldh_check_name_base.clone();
-    name.label_join(&Label::default_sep());
+    name.label_join(&sep);
     name.label_join(&Label::from(ldh_name.clone()));
     name
 }
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    Label: Clone + From<Label> + From<String> + DefaultSep + std::fmt::Display,
     MinInfRel<Label>: From<Label>,
 {
     pub fn new(b: Builder, ma_return_bits: Option<usize>, tb_return_bits: Option<usize>) -> Self {
@@ -134,6 +139,7 @@ where
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
             once_indjump_counter: 0,
+            sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -163,6 +169,7 @@ where
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
             once_indjump_counter: 0,
+            sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -182,6 +189,7 @@ where
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
             once_indjump_counter: 0,
+            sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -210,6 +218,7 @@ where
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
             once_indjump_counter: 0,
+            sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -229,6 +238,7 @@ where
             ldh_usage: BTreeSet::new(),
             ldh_starts: routine_labels.to_vec(),
             once_indjump_counter: self.once_indjump_counter,
+            sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -248,6 +258,7 @@ where
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
             once_indjump_counter: self.once_indjump_counter,
+            sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
         }
@@ -585,9 +596,17 @@ where
     ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>> {
         let lname = name.to_string().into();
         let name = if !temp_buffer && self.ma_ldh_check_name_base.is_some() {
-            ldh_check_name2(&lname, self.ma_ldh_check_name_base.as_ref().unwrap())
+            ldh_check_name2(
+                &lname,
+                &self.sep,
+                self.ma_ldh_check_name_base.as_ref().unwrap(),
+            )
         } else if temp_buffer && self.tb_ldh_check_name_base.is_some() {
-            ldh_check_name2(&lname, self.tb_ldh_check_name_base.as_ref().unwrap())
+            ldh_check_name2(
+                &lname,
+                &self.sep,
+                self.tb_ldh_check_name_base.as_ref().unwrap(),
+            )
         } else {
             return Ok(());
         };
@@ -659,13 +678,13 @@ where
             let ldh = ldh.borrow();
             if ldh.temp_buffer() {
                 if let Some(ldh_check_name_base) = self.tb_ldh_check_name_base.as_ref() {
-                    Ok(Some(ldh_check_name(&ldh, ldh_check_name_base)))
+                    Ok(Some(ldh_check_name(&ldh, &self.sep, ldh_check_name_base)))
                 } else {
                     Ok(None)
                 }
             } else {
                 if let Some(ldh_check_name_base) = self.ma_ldh_check_name_base.as_ref() {
-                    Ok(Some(ldh_check_name(&ldh, ldh_check_name_base)))
+                    Ok(Some(ldh_check_name(&ldh, &self.sep, ldh_check_name_base)))
                 } else {
                     Ok(None)
                 }
@@ -838,7 +857,7 @@ where
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display,
+    Label: Clone + From<Label> + From<String> + DefaultSep + std::fmt::Display,
     MinInfRel<Label>: From<Label>,
     Builder: MinInfLabelTrait<Label>,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
@@ -1073,7 +1092,7 @@ where
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
 where
-    Label: Clone + From<Label> + From<String> + std::fmt::Display + DefaultSep,
+    Label: Clone + From<Label> + From<String> + DefaultSep + std::fmt::Display,
     MinInfRel<Label>: From<Label>,
     Builder: Default + MinInfLabelTrait<Label>,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
@@ -2146,6 +2165,7 @@ where
                     for (ldh_name, tb) in &used_ldhs {
                         let check_fix_name = ldh_check_name2(
                             &ldh_name,
+                            &self.sep,
                             if *tb {
                                 self.tb_ldh_check_name_base.as_ref().unwrap()
                             } else {
@@ -2222,7 +2242,7 @@ where
             for (ldh_name, (max_ret_bits, _)) in
                 ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| !*tb)
             {
-                let rname = ldh_check_name2(&ldh_name, &ma_ldh_check_name_base);
+                let rname = ldh_check_name2(&ldh_name, &self.sep, &ma_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
                 let rm = self.routine_map.borrow();
@@ -2262,7 +2282,7 @@ where
             for (ldh_name, (max_ret_bits, _)) in
                 ld_max_ret_bits_map.iter().filter(|(_, (_, tb))| *tb)
             {
-                let rname = ldh_check_name2(&ldh_name, &tb_ldh_check_name_base);
+                let rname = ldh_check_name2(&ldh_name, &self.sep, &tb_ldh_check_name_base);
                 // create routine
                 let rname_s = rname.clone().to_string();
                 let rm = self.routine_map.borrow();
