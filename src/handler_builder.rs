@@ -71,7 +71,6 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     tb_ldh_check_name_base: Option<Label>,
     ldh_usage: BTreeSet<String>,
     ldh_starts: Vec<Label>,
-    once_indjump_counter: u128,
     sep: Label,
     _phpi: std::marker::PhantomData<PutInstr>,
     _phi: std::marker::PhantomData<Instr>,
@@ -138,7 +137,6 @@ where
             tb_ldh_check_name_base: None,
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
-            once_indjump_counter: 0,
             sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
@@ -168,7 +166,6 @@ where
             tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
-            once_indjump_counter: 0,
             sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
@@ -188,7 +185,6 @@ where
             tb_ldh_check_name_base: None,
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
-            once_indjump_counter: 0,
             sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
@@ -217,7 +213,6 @@ where
             tb_ldh_check_name_base: tb_ldh_check_name_base.map(|l| l.into()),
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
-            once_indjump_counter: 0,
             sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
@@ -237,7 +232,6 @@ where
             tb_ldh_check_name_base: self.tb_ldh_check_name_base.clone(),
             ldh_usage: BTreeSet::new(),
             ldh_starts: routine_labels.to_vec(),
-            once_indjump_counter: self.once_indjump_counter,
             sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
@@ -257,7 +251,6 @@ where
             tb_ldh_check_name_base: self.tb_ldh_check_name_base.clone(),
             ldh_usage: BTreeSet::new(),
             ldh_starts: vec![],
-            once_indjump_counter: self.once_indjump_counter,
             sep: Label::default_sep(),
             _phpi: std::marker::PhantomData,
             _phi: std::marker::PhantomData,
@@ -438,7 +431,9 @@ impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutI
 where
     Label: Clone + From<Label> + From<String> + std::fmt::Display,
     MinInfRel<Label>: From<Label>,
-    Builder: MinInfBuilderTrait<Label, PutInstr> + MinInfLabelTrait<Label>,
+    Builder: MinInfBuilderTrait<Label, PutInstr>
+        + MinInfLabelTrait<Label>
+        + MinInfCodeTrait<Label, Instr>,
     PutInstr: From<(MinInfFunc, MinInfFunc, MinInfRel<Label>, MinInfRel<Label>)>,
 {
     // suffix _jb - with jump_bits
@@ -458,8 +453,7 @@ where
             >,
         >,
     > {
-        let name = format!("__hb_once_indjump_{}", self.once_indjump_counter);
-        self.once_indjump_counter += 1;
+        let name = format!("__hb_once_indjump_{}", self.b.get_code().len());
         let indjump = IndirectJumpHandler::new(&name, labels, temp_buffer, reuse);
         indjump.try_install::<_, PutInstr>(jump_bits, &mut self.b)?;
         Ok(())
@@ -483,8 +477,7 @@ where
     where
         Label: From<L>,
     {
-        let name = format!("__hb_once_indjump_{}", self.once_indjump_counter);
-        self.once_indjump_counter += 1;
+        let name = format!("__hb_once_indjump_{}", self.b.get_code().len());
         let indjump = IndirectJumpHandler::new_ll(name, labels, temp_buffer, reuse);
         indjump.try_install::<_, PutInstr>(jump_bits, &mut self.b)?;
         Ok(())
