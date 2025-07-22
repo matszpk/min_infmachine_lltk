@@ -1078,6 +1078,129 @@ where
             .unwrap()
     }
 
+    // helper for LocalLabels
+    pub fn try_add_routine_x_local<
+        Body: FnMut(
+            LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
+            Label,
+        )
+            -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>,
+    >(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+        rb: Builder,
+        mut body: Body,
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>> {
+        let (mut fb, ret) = self.try_add_routine_x(name, temp_buffer, rb)?;
+        use std::borrow::BorrowMut;
+        let fb = fb.borrow_mut();
+        let mut fb = fb.deref().deref().borrow_mut();
+        let fb = fb.deref_mut();
+        let loc = LocalLabels::new(fb, name.to_string());
+        body(loc, ret)
+    }
+
+    pub fn add_routine_x_local<
+        Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
+    >(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+        rb: Builder,
+        mut body: Body,
+    ) {
+        self.try_add_routine_x_local(name, temp_buffer, rb, |loc, ret| {
+            body(loc, ret);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    pub fn try_add_routine_x_l_local<
+        L: Clone,
+        Body: FnMut(
+            LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
+            Label,
+        )
+            -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>,
+    >(
+        &mut self,
+        name: L,
+        temp_buffer: bool,
+        rb: Builder,
+        mut body: Body,
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>
+    where
+        Label: From<L>,
+    {
+        let (mut fb, ret) = self.try_add_routine_x_l(name.clone(), temp_buffer, rb)?;
+        use std::borrow::BorrowMut;
+        let fb = fb.borrow_mut();
+        let mut fb = fb.deref().deref().borrow_mut();
+        let fb = fb.deref_mut();
+        let loc = LocalLabels::new::<L>(fb, name);
+        body(loc, ret)
+    }
+
+    pub fn add_routine_x_l_local<
+        L: Clone,
+        Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
+    >(
+        &mut self,
+        name: L,
+        temp_buffer: bool,
+        rb: Builder,
+        mut body: Body,
+    ) where
+        Label: From<L>,
+    {
+        self.try_add_routine_x_l_local(name, temp_buffer, rb, |loc, ret| {
+            body(loc, ret);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    pub fn try_add_routine_x_ll_local<
+        Body: FnMut(
+            LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
+            Label,
+        )
+            -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>,
+    >(
+        &mut self,
+        name: Label,
+        temp_buffer: bool,
+        rb: Builder,
+        mut body: Body,
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>> {
+        let (mut fb, ret) = self.try_add_routine_x_ll(name.clone(), temp_buffer, rb)?;
+        use std::borrow::BorrowMut;
+        let fb = fb.borrow_mut();
+        let mut fb = fb.deref().deref().borrow_mut();
+        let fb = fb.deref_mut();
+        let loc = LocalLabels::new(fb, name);
+        body(loc, ret)
+    }
+
+    pub fn add_routine_x_ll_local<
+        Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
+    >(
+        &mut self,
+        name: Label,
+        temp_buffer: bool,
+        rb: Builder,
+        mut body: Body,
+    ) {
+        self.try_add_routine_x_ll_local(name, temp_buffer, rb, |loc, ret| {
+            body(loc, ret);
+            Ok(())
+        })
+        .unwrap();
+    }
+    //
+
     pub fn has_routine(&self, name: &str) -> bool {
         self.routine_map.borrow().contains_key(name)
     }
@@ -1193,6 +1316,105 @@ where
     {
         self.add_routine_x_with_labels_l::<L, I>(name, rlabels, temp_buffer, Builder::default())
     }
+
+    // helper for LocalLabels
+    pub fn try_add_routine_local<
+        Body: FnMut(
+            LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
+            Label,
+        )
+            -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>,
+    >(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+        body: Body,
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>> {
+        self.try_add_routine_x_local(name, temp_buffer, Builder::default(), body)
+    }
+
+    pub fn add_routine_local<
+        Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
+    >(
+        &mut self,
+        name: &str,
+        temp_buffer: bool,
+        mut body: Body,
+    ) {
+        self.try_add_routine_local(name, temp_buffer, |loc, ret| {
+            body(loc, ret);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    pub fn try_add_routine_l_local<
+        L: Clone,
+        Body: FnMut(
+            LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
+            Label,
+        )
+            -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>,
+    >(
+        &mut self,
+        name: L,
+        temp_buffer: bool,
+        body: Body,
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>
+    where
+        Label: From<L>,
+    {
+        self.try_add_routine_x_l_local(name, temp_buffer, Builder::default(), body)
+    }
+
+    pub fn add_routine_l_local<
+        L: Clone,
+        Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
+    >(
+        &mut self,
+        name: L,
+        temp_buffer: bool,
+        mut body: Body,
+    ) where
+        Label: From<L>,
+    {
+        self.try_add_routine_l_local(name, temp_buffer, |loc, ret| {
+            body(loc, ret);
+            Ok(())
+        })
+        .unwrap();
+    }
+
+    pub fn try_add_routine_ll_local<
+        Body: FnMut(
+            LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
+            Label,
+        )
+            -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>>,
+    >(
+        &mut self,
+        name: Label,
+        temp_buffer: bool,
+        body: Body,
+    ) -> Result<(), HandlerBuilderError<<Builder as MinInfLabelTrait<Label>>::Error>> {
+        self.try_add_routine_x_ll_local(name, temp_buffer, Builder::default(), body)
+    }
+
+    pub fn add_routine_ll_local<
+        Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
+    >(
+        &mut self,
+        name: Label,
+        temp_buffer: bool,
+        mut body: Body,
+    ) {
+        self.try_add_routine_ll_local(name, temp_buffer, |loc, ret| {
+            body(loc, ret);
+            Ok(())
+        })
+        .unwrap();
+    }
+    //
 }
 
 impl<Builder, Label, Instr, PutInstr> HandlerBuilder<Builder, Label, Instr, PutInstr>
