@@ -45,8 +45,8 @@ where
     let map = map
         .into_iter()
         .filter_map(|(idx, pos)| {
-            if let Some(new_pos) = trans_table[pos] {
-                Some((idx, new_pos))
+            if let Some(new_pos) = trans_table.get(pos).unwrap_or(&None) {
+                Some((idx, *new_pos))
             } else {
                 None
             }
