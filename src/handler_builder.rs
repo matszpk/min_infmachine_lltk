@@ -267,23 +267,25 @@ where
 
     pub fn routine_map(
         &self,
-    ) -> Ref<BTreeMap<String, (RefCell<RoutineHandler<Label>>, Rc<RefCell<Self>>)>> {
+    ) -> Ref<'_, BTreeMap<String, (RefCell<RoutineHandler<Label>>, Rc<RefCell<Self>>)>> {
         self.routine_map.borrow()
     }
-    pub fn indjump_map(&self) -> Ref<BTreeMap<String, IndirectJumpHandler<Label>>> {
+    pub fn indjump_map(&self) -> Ref<'_, BTreeMap<String, IndirectJumpHandler<Label>>> {
         self.indjump_map.borrow()
     }
-    pub fn longdata_handler_map(&self) -> Ref<BTreeMap<String, RefCell<LongDataHandler<Label>>>> {
+    pub fn longdata_handler_map(
+        &self,
+    ) -> Ref<'_, BTreeMap<String, RefCell<LongDataHandler<Label>>>> {
         self.longdata_handler_map.borrow()
     }
-    pub fn data_handler_map(&self) -> Ref<BTreeMap<String, DataHandler<Label>>> {
+    pub fn data_handler_map(&self) -> Ref<'_, BTreeMap<String, DataHandler<Label>>> {
         self.data_handler_map.borrow()
     }
 
     pub fn try_routine_handler(
         &self,
         name: &str,
-    ) -> Result<Ref<RefCell<RoutineHandler<Label>>>, HandlerBuilderError<()>> {
+    ) -> Result<Ref<'_, RefCell<RoutineHandler<Label>>>, HandlerBuilderError<()>> {
         if let Some(rh) = Ref::filter_map(self.routine_map.borrow(), |rm| {
             rm.get(name).map(|(rh, _)| rh)
         })
@@ -294,14 +296,14 @@ where
             Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
         }
     }
-    pub fn routine_handler(&self, name: &str) -> Ref<RefCell<RoutineHandler<Label>>> {
+    pub fn routine_handler(&self, name: &str) -> Ref<'_, RefCell<RoutineHandler<Label>>> {
         self.try_routine_handler(name).unwrap()
     }
 
     pub fn try_longdata_handler(
         &self,
         name: &str,
-    ) -> Result<Ref<RefCell<LongDataHandler<Label>>>, HandlerBuilderError<()>> {
+    ) -> Result<Ref<'_, RefCell<LongDataHandler<Label>>>, HandlerBuilderError<()>> {
         if let Some(ldh) =
             Ref::filter_map(self.longdata_handler_map.borrow(), |ldm| ldm.get(name)).ok()
         {
@@ -312,7 +314,7 @@ where
             ))
         }
     }
-    pub fn longdata_handler(&self, name: &str) -> Ref<RefCell<LongDataHandler<Label>>> {
+    pub fn longdata_handler(&self, name: &str) -> Ref<'_, RefCell<LongDataHandler<Label>>> {
         self.try_longdata_handler(name).unwrap()
     }
 
@@ -1428,7 +1430,7 @@ where
         &mut self,
         name: &str,
     ) -> Result<
-        (&mut Builder, Ref<RefCell<RoutineHandler<Label>>>),
+        (&mut Builder, Ref<'_, RefCell<RoutineHandler<Label>>>),
         HandlerBuilderError<
             RoutineHandlerError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
@@ -1454,8 +1456,8 @@ where
     ) -> Result<
         (
             &mut Builder,
-            Ref<RefCell<RoutineHandler<Label>>>,
-            Ref<RefCell<RoutineHandler<Label>>>,
+            Ref<'_, RefCell<RoutineHandler<Label>>>,
+            Ref<'_, RefCell<RoutineHandler<Label>>>,
         ),
         HandlerBuilderError<
             RoutineHandlerError<
@@ -1835,7 +1837,7 @@ where
         &mut self,
         hname: &str,
     ) -> Result<
-        (&mut Builder, Ref<RefCell<LongDataHandler<Label>>>),
+        (&mut Builder, Ref<'_, RefCell<LongDataHandler<Label>>>),
         HandlerBuilderError<
             LongDataCallError<
                 <Builder as MinInfLabelTrait<Label>>::Error,
@@ -1862,8 +1864,8 @@ where
     ) -> Result<
         (
             &mut Builder,
-            Ref<RefCell<LongDataHandler<Label>>>,
-            Ref<RefCell<LongDataHandler<Label>>>,
+            Ref<'_, RefCell<LongDataHandler<Label>>>,
+            Ref<'_, RefCell<LongDataHandler<Label>>>,
         ),
         HandlerBuilderError<
             LongDataCallError<
