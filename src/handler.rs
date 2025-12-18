@@ -5,6 +5,28 @@ use std::collections::{BTreeMap, HashMap};
 
 // IMPORTANT INFO: RoutineHandler and IndirectJumpHandler just zeroing data after reading.
 
+/// Routine handler. Object that manages routines.
+///
+/// The routine handler introduce simple mechanism to manage routines and its calls.
+/// The routine handler store stack stored in sequential data. The routine handler can handle
+/// only single routine, however with single or multiple entries.
+/// Direction stack can be specified and can be forward (move forward after pushing)
+/// or backward (move backward after pushing).
+/// Routine has list of unique calls that has unique ids that stored in stack to restore
+/// next position after call.
+///
+/// After usage routine handler must be installed. It possible to specify number of bits per
+/// stack entry call id. Typical usage of routine handler is:
+///
+/// 1. Create routine handler with routine label
+/// 2. Define routine label in code.
+/// 3. Add return label where routine returns (add_label method).
+/// 4. Use jump_to_call method to get call label for given return label in call.
+/// 5. Define return label for example after call.
+/// 6. Repeat steps 3 to 5 for every call.
+/// 7. Install routine handler.
+///
+/// Steps 3 to 6 can be simplified by using `routine_callXX` functions.
 #[derive(Clone, Debug)]
 pub struct RoutineHandler<Label> {
     name: Label,
@@ -17,22 +39,30 @@ pub struct RoutineHandler<Label> {
     forward: bool,
 }
 
+/// Error type for label error for routine handler.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RoutineHandlerSimpleError {
+    /// Label already exists.
     #[error("RoutineHandler {0}: Label {1} already exists")]
     LabelAlreadyExists(String, String),
+    /// Label not found.
     #[error("RoutineHandler {0}: Label {1} not found")]
     LabelNotFound(String, String),
 }
 
+/// Routine handler error.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RoutineHandlerError<LAE, BAE> {
+    /// Return bits too big.
     #[error("RoutineHandler {0}: ReturnBits over usize length")]
     ReturnBitsOverLength(String),
+    /// Return bits too small to hold return call ids.
     #[error("RoutineHandler {0}: ReturnBits too small to hold {1} returns")]
     ReturnBitsTooSmall(String, usize),
+    /// Label error.
     #[error("RoutineHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
+    /// Builder error.
     #[error("RoutineHandler {0}: BuilderError {1}")]
     BuilderError(String, BAE),
 }
@@ -42,6 +72,9 @@ where
     Label: Clone + std::fmt::Display + From<String>,
     MinInfRel<Label>: From<Label>,
 {
+    /// Creates new routine handler with routine name `name`.
+    /// If `temp_buffer` is true then stack in temp buffer, otherwise in memory address.
+    /// If forward is true then stack move forward, otherwise stack move backward.
     pub fn new(name: &str, temp_buffer: bool, forward: bool) -> Self {
         Self {
             name: name.to_string().into(),
@@ -52,19 +85,30 @@ where
             forward,
         }
     }
+    /// Creates new routine handler with routine name `name` with memory address stack and
+    /// backward direction.
     pub fn new_mem_address_backward(name: &str) -> Self {
         Self::new(name, false, false)
     }
+    /// Creates new routine handler with routine name `name` with memory address stack and
+    /// forward direction.
     pub fn new_mem_address_forward(name: &str) -> Self {
         Self::new(name, false, true)
     }
+    /// Creates new routine handler with routine name `name` with temp buffer stack and
+    /// backward direction.
     pub fn new_temp_buffer_backward(name: &str) -> Self {
         Self::new(name, true, false)
     }
+    /// Creates new routine handler with routine name `name` with temp buffer stack and
+    /// forward direction.
     pub fn new_temp_buffer_forward(name: &str) -> Self {
         Self::new(name, true, true)
     }
 
+    /// Creates new routine handler with routine name `rlabel` and its name `name`.
+    /// If `temp_buffer` is true then stack in temp buffer, otherwise in memory address.
+    /// If forward is true then stack move forward, otherwise stack move backward.
     pub fn new_r<L>(name: &str, rlabel: L, temp_buffer: bool, forward: bool) -> Self
     where
         Label: From<L>,
@@ -78,6 +122,9 @@ where
             forward,
         }
     }
+    /// Creates new routine handler with routine name `rlabel` and its name `name`.
+    /// If `temp_buffer` is true then stack in temp buffer, otherwise in memory address.
+    /// If forward is true then stack move forward, otherwise stack move backward.
     pub fn new_rl(name: Label, rlabel: Label, temp_buffer: bool, forward: bool) -> Self {
         Self {
             name,
@@ -89,6 +136,9 @@ where
         }
     }
 
+    /// Creates new routine handler with routine name `name`.
+    /// If `temp_buffer` is true then stack in temp buffer, otherwise in memory address.
+    /// If forward is true then stack move forward, otherwise stack move backward.
     pub fn new_ll(name: Label, temp_buffer: bool, forward: bool) -> Self {
         Self {
             name: name.clone(),
@@ -99,6 +149,9 @@ where
             forward,
         }
     }
+    /// Creates new routine handler with routine name `name`.
+    /// If `temp_buffer` is true then stack in temp buffer, otherwise in memory address.
+    /// If forward is true then stack move forward, otherwise stack move backward.
     pub fn new_l<L: Clone>(name: L, temp_buffer: bool, forward: bool) -> Self
     where
         Label: From<L>,
@@ -112,24 +165,32 @@ where
             forward,
         }
     }
+    /// Creates new routine handler with routine name `name` with memory address stack and
+    /// backward direction.
     pub fn new_mem_address_backward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
     {
         Self::new_l(name, false, false)
     }
+    /// Creates new routine handler with routine name `name` with memory address stack and
+    /// forward direction.
     pub fn new_mem_address_forward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
     {
         Self::new_l(name, false, true)
     }
+    /// Creates new routine handler with routine name `name` with temp buffer stack and
+    /// backward direction.
     pub fn new_temp_buffer_backward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
     {
         Self::new_l(name, true, false)
     }
+    /// Creates new routine handler with routine name `name` with temp buffer stack and
+    /// forward direction.
     pub fn new_temp_buffer_forward_l<L: Clone>(name: L) -> Self
     where
         Label: From<L>,
@@ -137,7 +198,10 @@ where
         Self::new_l(name, true, true)
     }
 
-    // Create routine handler for routine with multiple entries (labels)
+    /// Creates new routine handler with multiple entries with names in `rlabels` and its
+    /// name `name`. Entries names given in `rlabels`.
+    /// If `temp_buffer` is true then stack in temp buffer, otherwise in memory address.
+    /// If forward is true then stack move forward, otherwise stack move backward.
     pub fn new_with_labels<I>(name: &str, rlabels: I, temp_buffer: bool, forward: bool) -> Self
     where
         I: IntoIterator<Item = Label>,
@@ -152,7 +216,10 @@ where
         }
     }
 
-    // Create routine handler for routine with multiple entries (labels)
+    /// Creates new routine handler with multiple entries with names in `rlabels` and its
+    /// name `name`. Entries names given in `rlabels`.
+    /// If `temp_buffer` is true then stack in temp buffer, otherwise in memory address.
+    /// If forward is true then stack move forward, otherwise stack move backward.
     pub fn new_with_labels_l<L, I>(name: &str, rlabels: I, temp_buffer: bool, forward: bool) -> Self
     where
         I: IntoIterator<Item = L>,
@@ -168,26 +235,32 @@ where
         }
     }
 
+    /// Returns routine handler name.
     pub fn name(&self) -> &Label {
         &self.name
     }
 
+    /// Returns routine label or first entry label.
     pub fn routine_label(&self) -> &Label {
         &self.routine_labels[0]
     }
 
+    /// Returns list of labels of routine entries.
     pub fn routine_labels(&self) -> &[Label] {
         &self.routine_labels
     }
 
+    /// Returns true if stack stored in temp buffer or false if stack in memory address.
     pub fn temp_buffer(&self) -> bool {
         self.temp_buffer
     }
 
+    /// Returns true if stack moves forward or false if stack moves backward.
     pub fn forward(&self) -> bool {
         self.forward
     }
 
+    /// Tries to add return label. `label_name` is return name, `label` is return label.
     pub fn try_add_label_l(
         &mut self,
         label_name: &str,
@@ -208,6 +281,7 @@ where
         Ok(())
     }
 
+    /// Tries to add return label. `label_name` is return name, `label` is return label.
     pub fn try_add_label<L>(
         &mut self,
         label_name: &str,
@@ -219,6 +293,7 @@ where
         self.try_add_label_l(label_name, label.into())
     }
 
+    /// Adds return label. `label_name` is return name, `label` is return label.
     pub fn add_label<L>(&mut self, label_name: &str, label: L)
     where
         Label: From<L>,
@@ -226,6 +301,7 @@ where
         self.try_add_label(label_name, label).unwrap();
     }
 
+    /// Tries to get jump (label) to call for return name `label_name` and entry `rli`.
     pub fn try_jump_to_call_rl(
         &self,
         label_name: &str,
@@ -240,18 +316,23 @@ where
             ));
         }
     }
+    /// Tries to get jump (label) to call for return name `label_name` for first entry.
     pub fn try_jump_to_call(&self, label_name: &str) -> Result<Label, RoutineHandlerSimpleError> {
         self.try_jump_to_call_rl(label_name, 0)
     }
 
+    /// Returns jump (label) to call for return name `label_name` for entry `rli`.
     pub fn jump_to_call_rl(&self, label_name: &str, rli: usize) -> Label {
         self.try_jump_to_call_rl(label_name, rli).unwrap()
     }
 
+    /// Returns jump (label) to call for return name `label_name` for first entry.
     pub fn jump_to_call(&self, label_name: &str) -> Label {
         self.try_jump_to_call(label_name).unwrap()
     }
 
+    /// Returns jump (label) for next call for `rli` entry including `extra` addition.
+    /// `extra` specifies next usage: for 0 is next call, for 1 second next call.
     pub fn jump_to_next_call_rl(&self, rli: usize, extra: usize) -> Label {
         format!(
             "{}_{}_putret_x_{:b}",
@@ -261,6 +342,8 @@ where
         )
         .into()
     }
+    /// Returns jump (label) for next call for first entry including `extra` addition.
+    /// `extra` specifies next usage: for 0 is next call, for 1 second next call.
     pub fn jump_to_next_call(&self, extra: usize) -> Label {
         format!(
             "{}_0_putret_x_{:b}",
@@ -270,21 +353,28 @@ where
         .into()
     }
 
+    /// Returns jump (label) for first call for `rli` entry including `extra` addition.
+    /// `extra` specifies next usage: for 0 is first call, for 1 second call.
     pub fn jump_to_first_call_rl(name: Label, rli: usize, extra: usize) -> Label {
         format!("{}_{}_putret_x_{:b}", name, rli, extra).into()
     }
+    /// Returns jump (label) for first call for `rli` entry including `extra` addition.
+    /// `extra` specifies next usage: for 0 is first call, for 1 second call.
     pub fn jump_to_first_call(name: Label, extra: usize) -> Label {
         format!("{}_0_putret_x_{:b}", name, extra).into()
     }
 
+    /// Returns jump to return.
     pub fn jump_to_return(&self) -> Label {
         format!("{}_return", self.name).into()
     }
 
+    /// Returns jump to return.
     pub fn jump_to_return_before(name: Label) -> Label {
         format!("{}_return", name).into()
     }
 
+    /// Returns number of returns (label count).
     pub fn label_count(&self) -> usize {
         self.label_map.len()
     }
@@ -295,6 +385,10 @@ where
     // After reading return id MA/TB will be after return_address.
     //
     // Returns final return_bits
+
+    /// Tries to install routine handler at builder. If `return_bits` specified then
+    /// stack store return calls in `return_bits` bits, otherwise stack entry length by
+    /// number of calls.
     pub fn try_install<Builder, Instr>(
         self,
         return_bits: Option<usize>,
@@ -327,6 +421,9 @@ where
             .map(|_| return_bits)
     }
 
+    /// Installs routine handler in builder. If `return_bits` specified then
+    /// stack store return calls in `return_bits` bits, otherwise stack entry length by
+    /// number of calls.
     pub fn install<Builder, Instr>(self, return_bits: Option<usize>, builder: &mut Builder) -> usize
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
@@ -570,10 +667,12 @@ where
     }
 }
 
+/// Returns jump to return.
 pub fn jump_to_return(name: &str) -> String {
     format!("{}_return", name).into()
 }
 
+/// Tries to make routine call. `func` specifies machine function of call.
 pub fn try_routine_call_01<Builder, Label, Instr>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -594,6 +693,8 @@ where
     try_routine_call(rh, builder, func, func)
 }
 
+/// Tries to make routine call. `func_fr0` and `func_fr1` specifies machine function of call for
+/// function return 0 and 1 respectively.
 pub fn try_routine_call<Builder, Label, Instr>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -630,6 +731,8 @@ where
 
 //
 
+/// Tries to make routine call where two return labels defined for function return 0 and 1
+/// respectively. `func` specifies machine function of call.
 pub fn try_routine_call_01_jumps<Builder, Label, Instr, L, L2>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -652,6 +755,9 @@ where
     try_routine_call_jumps(rh, builder, func, func, label_fr0, label_fr1)
 }
 
+/// Tries to make routine call where two return labels defined for function return 0 and 1
+/// respectively. `func_fr0` and `func_fr1 specifies machine function of call for function
+/// return 0 and 1 respectively.
 pub fn try_routine_call_jumps<Builder, Label, Instr, L, L2>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -691,6 +797,8 @@ where
 
 //
 
+/// Tries to make routine call only for function return 0.
+/// `func` specifies machine function of call. `rel` is next position for function return 1.
 pub fn try_routine_call_fr0_01<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -712,6 +820,9 @@ where
     try_routine_call_fr0(rh, builder, func, func, rel)
 }
 
+/// Tries to make routine call only for function return 0.
+/// `func_fr0` and `func_fr1` specifies machine function of call for function return 0 and 1.
+/// `rel` is next position for function return 1.
 pub fn try_routine_call_fr0<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -741,6 +852,8 @@ where
     Ok(())
 }
 
+/// Tries to make routine call only for function return 1.
+/// `func` specifies machine function of call. `rel` is next position for function return 0.
 pub fn try_routine_call_fr1_01<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -762,6 +875,9 @@ where
     try_routine_call_fr1(rh, builder, func, func, rel)
 }
 
+/// Tries to make routine call only for function return 1.
+/// `func_fr0` and `func_fr1` specifies machine function of call for function return 0 and 1.
+/// `rel` is next position for function return 0.
 pub fn try_routine_call_fr1<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -791,6 +907,8 @@ where
     Ok(())
 }
 
+/// Tries to make routine calls for 2 routines. Routine `rh_fr0` for function return 0 and
+/// Routine `rh_fr1` for function return 1. `func` specifies machine function of call.
 pub fn try_routine_call_2_01<Builder, Label, Instr>(
     rh_fr0: &mut RoutineHandler<Label>,
     rh_fr1: &mut RoutineHandler<Label>,
@@ -812,6 +930,9 @@ where
     try_routine_call_2(rh_fr0, rh_fr1, builder, func, func)
 }
 
+/// Tries to make routine calls for 2 routines. Routine `rh_fr0` for function return 0 and
+/// Routine `rh_fr1` for function return 1.
+/// `func_fr0` and `func_fr1` specifies machine function of call for function return 0 and 1.
 pub fn try_routine_call_2<Builder, Label, Instr>(
     rh_fr0: &mut RoutineHandler<Label>,
     rh_fr1: &mut RoutineHandler<Label>,
@@ -852,6 +973,9 @@ where
 
 //
 
+/// Tries to make routine calls for 2 routines where two return labels defined for
+/// function return 0 and 1 respectively. Routine `rh_fr0` for function return 0 and
+/// Routine `rh_fr1` for function return 1. `func` specifies machine function of call.
 pub fn try_routine_call_2_01_jumps<Builder, Label, Instr, L, L2>(
     rh_fr0: &mut RoutineHandler<Label>,
     rh_fr1: &mut RoutineHandler<Label>,
@@ -875,6 +999,10 @@ where
     try_routine_call_2_jumps(rh_fr0, rh_fr1, builder, func, func, jump_fr0, jump_fr1)
 }
 
+/// Tries to make routine calls for 2 routines where two return labels defined for
+/// function return 0 and 1 respectively. Routine `rh_fr0` for function return 0 and
+/// Routine `rh_fr1` for function return 1.
+/// `func_fr0` and `func_fr1` specifies machine function of call for function return 0 and 1.
 pub fn try_routine_call_2_jumps<Builder, Label, Instr, L, L2>(
     rh_fr0: &mut RoutineHandler<Label>,
     rh_fr1: &mut RoutineHandler<Label>,
@@ -915,6 +1043,7 @@ where
 
 //
 
+/// Makes routine call. `func` specifies machine function of call.
 pub fn routine_call_01<Builder, Label, Instr>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -930,6 +1059,8 @@ pub fn routine_call_01<Builder, Label, Instr>(
     try_routine_call_01(rh, builder, func).unwrap();
 }
 
+/// Makes routine call. `func_fr0` and `func_fr1` specifies machine function of call for
+/// function return 0 and 1 respectively.
 pub fn routine_call<Builder, Label, Instr>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -946,6 +1077,8 @@ pub fn routine_call<Builder, Label, Instr>(
     try_routine_call(rh, builder, func_fr0, func_fr1).unwrap();
 }
 
+/// Makes routine call only for function return 0.
+/// `func` specifies machine function of call. `rel` is next position for function return 1.
 pub fn routine_call_fr0_01<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -962,6 +1095,9 @@ pub fn routine_call_fr0_01<Builder, Label, Instr, IntoRel>(
     try_routine_call_fr0_01(rh, builder, func, rel).unwrap();
 }
 
+/// Makes routine call only for function return 0.
+/// `func_fr0` and `func_fr1` specifies machine function of call for function return 0 and 1.
+/// `rel` is next position for function return 1.
 pub fn routine_call_fr0<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -979,6 +1115,8 @@ pub fn routine_call_fr0<Builder, Label, Instr, IntoRel>(
     try_routine_call_fr0(rh, builder, func_fr0, func_fr1, rel).unwrap();
 }
 
+/// Makes routine call only for function return 1.
+/// `func` specifies machine function of call. `rel` is next position for function return 0.
 pub fn routine_call_fr1_01<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -995,6 +1133,9 @@ pub fn routine_call_fr1_01<Builder, Label, Instr, IntoRel>(
     try_routine_call_fr1_01(rh, builder, func, rel).unwrap();
 }
 
+/// Makes routine call only for function return 1.
+/// `func_fr0` and `func_fr1` specifies machine function of call for function return 0 and 1.
+/// `rel` is next position for function return 0.
 pub fn routine_call_fr1<Builder, Label, Instr, IntoRel>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -1012,6 +1153,8 @@ pub fn routine_call_fr1<Builder, Label, Instr, IntoRel>(
     try_routine_call_fr1(rh, builder, func_fr0, func_fr1, rel).unwrap();
 }
 
+/// Makes routine calls for 2 routines. Routine `rh_fr0` for function return 0 and
+/// Routine `rh_fr1` for function return 1. `func` specifies machine function of call.
 pub fn routine_call_2_01<Builder, Label, Instr>(
     rh_fr0: &mut RoutineHandler<Label>,
     rh_fr1: &mut RoutineHandler<Label>,
@@ -1028,6 +1171,9 @@ pub fn routine_call_2_01<Builder, Label, Instr>(
     try_routine_call_2_01(rh_fr0, rh_fr1, builder, func).unwrap();
 }
 
+/// Makes routine calls for 2 routines. Routine `rh_fr0` for function return 0 and
+/// Routine `rh_fr1` for function return 1.
+/// `func_fr0` and `func_fr1` specifies machine function of call for function return 0 and 1.
 pub fn routine_call_2<Builder, Label, Instr>(
     rh_fr0: &mut RoutineHandler<Label>,
     rh_fr1: &mut RoutineHandler<Label>,
@@ -1045,6 +1191,8 @@ pub fn routine_call_2<Builder, Label, Instr>(
     try_routine_call_2(rh_fr0, rh_fr1, builder, func_fr0, func_fr1).unwrap();
 }
 
+/// Makes routine call where two return labels defined for function return 0 and 1
+/// respectively. `func` specifies machine function of call.
 pub fn routine_call_01_jumps<Builder, Label, Instr, L, L2>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -1062,6 +1210,9 @@ pub fn routine_call_01_jumps<Builder, Label, Instr, L, L2>(
     try_routine_call_01_jumps(rh, builder, func, label_fr0, label_fr1).unwrap()
 }
 
+/// Makes routine call where two return labels defined for function return 0 and 1
+/// respectively. `func_fr0` and `func_fr1 specifies machine function of call for function
+/// return 0 and 1 respectively.
 pub fn routine_call_jumps<Builder, Label, Instr, L, L2>(
     rh: &mut RoutineHandler<Label>,
     builder: &mut Builder,
@@ -1082,18 +1233,30 @@ pub fn routine_call_jumps<Builder, Label, Instr, L, L2>(
 
 // DataHandler - handler that put data make jump to specified place.
 
+/// DataHandler error.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum DataHandlerError<LAE, BAE> {
+    /// Label error.
     #[error("DataHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
+    /// Builder error.
     #[error("DataHandler {0}: BuilderError {1}")]
     BuilderError(String, BAE),
 }
 
+/// Data handler. Object that collect short data and allow call putting that data.
+///
+/// This handler allows to manage short multiple values. Data should be short and can't be
+/// longer than 16-20 bits, because handler stores possible values as value bit mask.
+/// It designed to handle many or most values.
+/// `put_data` returns routine that puts data and returns to specified label at creation
+/// data handler.
+/// It possible to define number bits for every data bit. It is `per_bits` parameter.
+/// If `per_bits` is higher than 1 then routine skips `per_bits-1` bits in sequential data.
+/// Data is always stored forward direction.
 #[derive(Clone, Debug)]
 pub struct DataHandler<Label> {
     name: Label,
-    // number of bits used to store return id
     data_bits: usize,
     per_bits: usize,
     jump: Label,
@@ -1106,6 +1269,9 @@ impl<Label> DataHandler<Label>
 where
     Label: Clone + std::fmt::Display + From<String>,
 {
+    /// Creates new data handler with name `name`, data bits, `per_bits`, `jump_label` that
+    /// points position after routine and `temp_buffer`. If `temp_buffer` is true then
+    /// data will be stored in temp buffer, otherwise in memory address.
     pub fn new(
         name: &str,
         data_bits: usize,
@@ -1124,6 +1290,9 @@ where
             temp_buffer,
         }
     }
+    /// Creates new data handler with name `name`, data bits, `per_bits`, `jump_label` that
+    /// points position after routine and `temp_buffer`. If `temp_buffer` is true then
+    /// data will be stored in temp buffer, otherwise in memory address.
     pub fn new_l<L>(
         name: L,
         data_bits: usize,
@@ -1146,6 +1315,9 @@ where
         }
     }
 
+    /// Creates new data handler with name `name`, data bits, `per_bits`, `jump_label` that
+    /// points position after routine and `temp_buffer`. If `temp_buffer` is true then
+    /// data will be stored in temp buffer, otherwise in memory address.
     pub fn new_ll<L, L2>(
         name: L,
         data_bits: usize,
@@ -1169,28 +1341,33 @@ where
         }
     }
 
+    /// Returns data handler name.
     pub fn name(&self) -> &Label {
         &self.name
     }
 
+    /// Returns length of data in bits.
     pub fn data_bits(&self) -> usize {
         self.data_bits
     }
 
+    /// Returns jump after routine.
     pub fn jump(&self) -> Label {
         self.jump.clone()
     }
 
+    /// Returns true if data stored in temp buffer, otherwise returns false
+    /// if data stored in memory address.
     pub fn temp_buffer(&self) -> bool {
         self.temp_buffer
     }
 
-    // returns OutState that put given data
+    /// Returns routine label to put given data.
     pub fn data_jump(&mut self, data: usize) -> Label {
         format!("{}_putdata_{1}_{2:01$b}", self.name, self.data_bits, data).into()
     }
 
-    // returns OutState that put given data
+    /// Put data. Returns routine label to put given data and set that data are used.
     pub fn put_data(&mut self, data: usize) -> Label {
         self.values[data] = true;
         self.data_jump(data)
@@ -1239,6 +1416,7 @@ where
             .map_err(|e| DataHandlerError::BuilderError(self.name.to_string(), e))
     }
 
+    /// Tries to install data handler at builder.
     pub fn try_install<Builder, Instr>(
         self,
         builder: &mut Builder,
@@ -1317,6 +1495,7 @@ where
         Ok(())
     }
 
+    /// Installs data handler at builder.
     pub fn install<Builder, Instr>(self, builder: &mut Builder)
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
@@ -1331,20 +1510,39 @@ where
 
 // IndirectJumpHandler
 
+/// Indirect jump handler error.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum IndirectJumpHandlerError<LAE, BAE> {
+    /// Jump bits is too big.
     #[error("IndirectJumpHandler {0}: JumpBits over usize length")]
     JumpBitsOverLength(String),
+    /// Jump bits is too small to store jump id.
     #[error("IndirectJumpHandler {0}: JumpBits too small to hold {1} jumps")]
     JumpBitsTooSmall(String, usize),
+    /// No jumps in handler.
     #[error("IndirectJumpHandler {0}: No jumps")]
     NoJumps(String),
+    /// Label error.
     #[error("IndirectJumpHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
+    /// Builder error.
     #[error("IndirectJumpHandler {0}: BuilderError {1}")]
     BuilderError(String, BAE),
 }
 
+/// Indirect jump handler - object that manages indirect jumps.
+///
+/// Indirect jump is jump that jump position depends on variable. In this case is value stored
+/// in sequential data. This jump realizes simple routine: `jump table[value]`.
+/// where table is specified in indirect jump handler.
+/// If parameter `reuse` is true then data stored in sequential data can reused later, otherwise
+/// data will be cleared. Typical usage is:
+///
+/// 1. Create indirect jump handler with specified jump table in `labels`.
+/// 2. Before indirect jump store data value for example using DataHandler or LongDataHandler.
+/// 3. Call ind_jump to get label to make indirect jump.
+/// 4. Repeat 2 and 3 step for every indirect jump.
+/// 5. Install indirect jump handler.
 #[derive(Clone, Debug)]
 pub struct IndirectJumpHandler<Label> {
     name: Label,
@@ -1360,6 +1558,9 @@ where
     Label: Clone + std::fmt::Display + From<String>,
     MinInfRel<Label>: From<Label>,
 {
+    /// Creates new indirect jump handler with name `name`, with temp_buffer and reusage.
+    /// If `temp_buffer` is true then data will be retrieved from temp buffer, otherwise
+    /// from memory address. `labels` is table of jumps.
     pub fn new<I: IntoIterator<Item = Label>>(
         name: &str,
         labels: I,
@@ -1373,6 +1574,9 @@ where
             reuse,
         }
     }
+    /// Creates new indirect jump handler with name `name`, with temp_buffer and reusage.
+    /// If `temp_buffer` is true then data will be retrieved from temp buffer, otherwise
+    /// from memory address. `labels` is table of jumps.
     pub fn new_l<L, I: IntoIterator<Item = Label>>(
         name: L,
         labels: I,
@@ -1389,6 +1593,9 @@ where
             reuse,
         }
     }
+    /// Creates new indirect jump handler with name `name`, with temp_buffer and reusage.
+    /// If `temp_buffer` is true then data will be retrieved from temp buffer, otherwise
+    /// from memory address. `labels` is table of jumps.
     pub fn new_ll<L, L2, I: IntoIterator<Item = L2>>(
         name: L,
         labels: I,
@@ -1407,22 +1614,27 @@ where
         }
     }
 
+    /// Returns handler name.
     pub fn name(&self) -> &Label {
         &self.name
     }
 
+    /// Returns labels - table of jumps.
     pub fn labels(&self) -> &[Label] {
         &self.labels
     }
 
+    /// Returns true if temp_buffer, otherwise memory address.
     pub fn temp_buffer(&self) -> bool {
         self.temp_buffer
     }
 
+    /// Returns true if data can be reused.
     pub fn reuse(&self) -> bool {
         self.reuse
     }
 
+    /// Returns indirect jump label.
     pub fn ind_jump(&self) -> Label {
         format!("{}_indjump", self.name).into()
     }
@@ -1470,7 +1682,8 @@ where
             .map_err(|e| IndirectJumpHandlerError::BuilderError(self.name.to_string(), e))
     }
 
-    // Returns final jump_bits
+    /// Tries to install indirect jump handler. If `jump_bits` specified then routine reads
+    /// `jump_bits` to get indirect jump index, otherwise jump bits will be calculated.
     pub fn try_install<Builder, Instr>(
         self,
         jump_bits: Option<usize>,
@@ -1636,6 +1849,8 @@ where
         Ok(jump_bits)
     }
 
+    /// Installs indirect jump handler. If `jump_bits` specified then routine reads
+    /// `jump_bits` to get indirect jump index, otherwise jump bits will be calculated.
     pub fn install<Builder, Instr>(self, jump_bits: Option<usize>, builder: &mut Builder) -> usize
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
