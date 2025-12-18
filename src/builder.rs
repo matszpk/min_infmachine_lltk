@@ -297,12 +297,16 @@ impl<Label> MinInfRel<Label> {
     }
 }
 
+/// Builder resolve error.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfBuildResolveError {
+    /// Offset out of range.
     #[error("Offset out of range")]
     OutOfRange,
+    /// Conversion error.
     #[error("Conversion error: {0}")]
     ConversionError(#[from] std::num::TryFromIntError),
+    /// If label not found.
     #[error("Label {0} not found")]
     LabelNotFound(String),
 }
@@ -311,6 +315,9 @@ impl<Label> MinInfRel<Label>
 where
     Label: Clone + PartialEq + Eq + PartialOrd + Ord + ToString,
 {
+    /// Resolves relative position to code. If relative position is relative to current
+    /// position then uses `cur_pos` to resolve position. Otherwise it uses label map `map`
+    /// to resolve position. It returns absolute position at code if no error occurred.
     pub fn resolve(
         &self,
         cur_pos: usize,
@@ -338,15 +345,19 @@ where
     }
 }
 
+/// Trait to convert instruction.
 pub trait TryIntoInstr<Label> {
+    /// Error type.
     type Error;
     // IMPORTANT: Resolve jumps to instructions or multi-instructions
     // (block of multiple instructions).
+    /// It tries to resolve jumps to multi-instructions.
     fn try_resolve_jumps_to_multi_instr(
         &self,
         cur_pos: usize,
         map: &[(Label, usize)],
     ) -> Result<Vec<usize>, Self::Error>;
+    /// Try to convert instruction to MinInfInstr (native code instruction).
     fn try_into_instr(
         self,
         cur_pos: usize,
@@ -354,29 +365,51 @@ pub trait TryIntoInstr<Label> {
     ) -> Result<MinInfInstr, Self::Error>;
 }
 
+/// Trait to checking instruction assertions.
 pub trait CheckInstrAssertions {
+    /// Error type.
     type Error;
+    /// Checks assertions for self instruction, jump position and second instruction.
     fn check_assertions(&self, jump: usize, instr2: &Self) -> Result<(), Self::Error>;
 }
 
+/// Adds ability to get information about builder's instruction.
 pub trait MinInfBuildInstrTrait<Label> {
+    /// Returns function for function return 0.
     fn get_func_fr0(&self) -> MinInfFunc;
+    /// Returns function for function return 1.
     fn get_func_fr1(&self) -> MinInfFunc;
+    /// Returns next state function return 0.
     fn get_next_fr0(&self) -> MinInfRel<Label>;
+    /// Returns next state function return 1.
     fn get_next_fr1(&self) -> MinInfRel<Label>;
+    /// Sets label for next state for function return 0.
     fn set_next_fr0_label(&mut self, label: Option<Label>);
+    /// Sets label for next state for function return 1.
     fn set_next_fr1_label(&mut self, label: Option<Label>);
 }
 
+/// Main builder instruction type. It can be used by user.
+///
+/// It specifies functions and relative positions to next state for function return 0 and 1.
+/// The simplest way to operate on builder instruction are conversions from other types or
+/// tuple of that types: `MINF_MAB.into()`, `(MINF_MARF, MINF_MAB).into()`.
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfBuildInstr<Label> {
+    /// Function for function return 0.
     pub func_fr0: MinInfFunc,
+    /// Function for function return 1.
     pub func_fr1: MinInfFunc,
+    /// Next relative position for function return 0.
     pub next_fr0: MinInfRel<Label>,
+    /// Next relative position for function return 1.
     pub next_fr1: MinInfRel<Label>,
 }
 
 impl<Label: Clone> MinInfBuildInstr<Label> {
+    /// Creates new builder instruction. `func0` and `func1` specifies function for function
+    /// return 0 and 1 respectively. `next0` and `next1` specifies next position for function
+    /// return 0 and 1 respectively.
     pub fn new<IntoRel1, IntoRel2>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -394,6 +427,8 @@ impl<Label: Clone> MinInfBuildInstr<Label> {
             next_fr1: next1.into(),
         }
     }
+    /// Creates new builder instruction. `func` specifies function for function
+    /// return 0 and 1. `next` specifies next position for function return 0 and 1.
     pub fn new_01<IntoRel: Clone>(func: MinInfFunc, next: IntoRel) -> Self
     where
         MinInfRel<Label>: From<IntoRel>,
@@ -405,6 +440,9 @@ impl<Label: Clone> MinInfBuildInstr<Label> {
             next_fr1: next.into(),
         }
     }
+    /// Creates new builder instruction. `func0` and `func1` specifies function for function
+    /// return 0 and 1 respectively. `next` specifies next position for function
+    /// return 0 and 1.
     pub fn new_next01<IntoRel: Clone>(func0: MinInfFunc, func1: MinInfFunc, next: IntoRel) -> Self
     where
         MinInfRel<Label>: From<IntoRel>,
@@ -416,6 +454,9 @@ impl<Label: Clone> MinInfBuildInstr<Label> {
             next_fr1: next.into(),
         }
     }
+    /// Creates new builder instruction. `func` specifies function for function
+    /// return 0 and 1. `next0` and `next1` specifies next position for function
+    /// return 0 and 1 respectively.
     pub fn new_func01<IntoRel1, IntoRel2>(
         func: MinInfFunc,
         next0: IntoRel1,
@@ -456,6 +497,8 @@ impl<Label: Clone> MinInfBuildInstrTrait<Label> for MinInfBuildInstr<Label> {
 }
 
 impl<Label> MinInfBuildInstr<Label> {
+    /// Creates builder instruction that position points to next position.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
     pub fn newp(func0: MinInfFunc, func1: MinInfFunc) -> Self {
         Self {
             func_fr0: func0,
@@ -464,7 +507,8 @@ impl<Label> MinInfBuildInstr<Label> {
             next_fr1: MinInfRel::<Label>::next(),
         }
     }
-
+    /// Creates builder instruction that position points to next position.
+    /// `func` specifies function for function return 0 and 1 respectively.
     pub fn newp_01(func: MinInfFunc) -> Self {
         Self {
             func_fr0: func,
@@ -569,6 +613,11 @@ where
     }
 }
 
+/// Main machine code builder.
+///
+/// This builder provides basic code generation and label management.
+/// Label specifies type for labels. Instr specifies type of instructions
+/// (typically MinInfBuildInstr).
 #[derive(Clone, Debug)]
 pub struct MinInfBuilder<Label, Instr> {
     code: Vec<Instr>,
@@ -582,6 +631,7 @@ impl<Label, Instr> Default for MinInfBuilder<Label, Instr> {
 }
 
 impl<Label, Instr> MinInfBuilder<Label, Instr> {
+    /// Creates new code builder.
     pub fn new() -> Self {
         Self {
             code: vec![],
@@ -604,8 +654,10 @@ where
     }
 }
 
+/// Label error for MinInfBuilder.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfLabelError<Label> {
+    /// Label already exists.
     #[error("Label {0} already exists")]
     LabelAlreadyExists(Label),
 }
@@ -634,12 +686,16 @@ where
     }
 }
 
+/// Error for code generation for MinInfBuilder.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfBuildToCodeError<RError, CAError> {
+    /// Resolve error.
     #[error("Resolve error: {0}")]
     Resolve(#[from] RError),
+    /// Assertion error - if some assertion is not satisfied.
     #[error("Assertion error: {0}")]
     Assertion(CAError),
+    /// Next state out of range.
     #[error("Nexts out of range: {0}: {1}")]
     NextOutOfRange(usize, String),
 }
@@ -703,14 +759,19 @@ where
     }
 }
 
+/// MultiAppend error for MinInfBuilder.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfMultiAppendError {
+    /// Position at list duplicated.
     #[error("Position duplicates")]
     PositionDuplicates,
+    /// While append label already exists.
     #[error("Label already exists: {0}")]
     LabelAlreadyExists(String),
+    /// Position to append out of range.
     #[error("Append out of ragne: {0}: {1}")]
     AppendOutOfRange(usize, usize),
+    /// Out of range.
     #[error("Position out of range: {0} {1}")]
     OutOfRange(usize, usize),
 }
@@ -840,10 +901,13 @@ where
     }
 }
 
+/// Join error for MinInfBuilder.
 #[derive(Clone, Copy, Debug, thiserror::Error)]
 pub enum MinInfBuilderJoinError<Label> {
+    /// Label already exists.
     #[error("Label {0} already exists")]
     LabelAlreadyExists(Label),
+    /// Movement of ppsition causes overflow.
     #[error("Movement of postion {0} causes overflow")]
     OverflowAfterMove(Label),
 }
@@ -871,6 +935,11 @@ where
     }
 }
 
+/// It generatew exact label occurrence map.
+///
+/// Function generates list of occurrences of labels. Only next state that points exactly to
+/// label will be included.
+/// Function returns map where key is label and value is position.
 pub fn exact_label_occurrence_map<Builder, Label, Instr>(
     builder: &Builder,
 ) -> BTreeMap<Label, Vec<MinInfPos>>
@@ -905,6 +974,11 @@ where
     occur_map
 }
 
+/// It generatew exact label occurrence map.
+///
+/// Function generates list of occurrences of labels. Only next state that points exactly to
+/// label will be included.
+/// Function returns set of that labels.
 pub fn exact_label_occurence_set<Builder, Label, Instr>(builder: &Builder) -> HashSet<Label>
 where
     Builder: MinInfLabelTrait<Label> + MinInfCodeTrait<Label, Instr>,
@@ -934,14 +1008,21 @@ where
 // ("taxx".to_string(), 5isize) - MinInfRelSV { rel: MinInfRel { "taxx", 5 }, None, None }
 // (func, func2, -1isize) - MinInfBInstrSV { func, func2, MinInfRel{ ".", -1 } }
 
+/// Relative position for statevar builder.
+///
+/// It defines relative position, value of statevar and next statevar number.
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfRelSV<Label> {
+    /// Relative position.
     pub rel: MinInfRel<Label>,
+    /// Statevar value .
     pub value: Option<usize>,          // state variable value,
+    /// Next states number of statevar.
     pub next_state_num: Option<usize>, // next state num
 }
 
 impl<Label> MinInfRelSV<Label> {
+    /// Creates new statevar relative position.
     pub fn new(rel: MinInfRel<Label>, value: usize, next_state_num: usize) -> Self {
         MinInfRelSV {
             rel,
@@ -949,6 +1030,7 @@ impl<Label> MinInfRelSV<Label> {
             next_state_num: Some(next_state_num),
         }
     }
+    /// Creates new statevar relative position with default statevar value.
     pub fn new_default(rel: MinInfRel<Label>, next_state_num: usize) -> Self {
         MinInfRelSV {
             rel,
@@ -956,6 +1038,8 @@ impl<Label> MinInfRelSV<Label> {
             next_state_num: Some(next_state_num),
         }
     }
+    /// Creates new statevar relative position with default statevar value and default statevar
+    /// state number.
     pub fn new_default2(rel: MinInfRel<Label>) -> Self {
         MinInfRelSV {
             rel,
@@ -969,6 +1053,7 @@ impl<Label> MinInfRelSV<Label>
 where
     Label: Clone + PartialEq + Eq + PartialOrd + Ord + ToString,
 {
+    /// Tries to resolve statevar relative position.
     pub fn resolve(
         &self,
         cur_pos: usize,
@@ -1006,6 +1091,7 @@ where
     }
 }
 
+/// Internal statevar builder instruction. It should be used internally.
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfBInstrSingleSVInt<Label: Debug> {
     func_fr0: MinInfFunc,
@@ -1017,6 +1103,10 @@ pub struct MinInfBInstrSingleSVInt<Label: Debug> {
 }
 
 impl<Label: Debug> MinInfBInstrSingleSVInt<Label> {
+    /// Creates new statevar builder instruction. `func0` and `func1` specifies function for
+    /// function return 0 and 1 respectively. `next0` and `next` specifies next position
+    /// function return 0 and 1 respectively. `value` is statevar value.
+    /// `state_num` is statevar state number.
     pub fn new<IntoRel1, IntoRel2>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1108,12 +1198,16 @@ impl<Label: Clone + Debug> MinInfBuildInstrTrait<Label> for MinInfBInstrSingleSV
     }
 }
 
+/// Check assertion error for MinInfBInstrSingleSVInt.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfBInstrSingleSVIntCheckError {
+    /// Bad state value.
     #[error("Bad state value: {0} {1}")]
     BadStateValue(String, String),
+    /// State number mismatch in next state for function return 0.
     #[error("Next FuncRet=0 state num mismatch: {0} {1}")]
     NextFr0StateNumMismatch(String, String),
+    /// State number mismatch in next state for function return 1.
     #[error("Next FuncRet=1 state num mismatch {0} {1}")]
     NextFr1StateNumMismatch(String, String),
 }
@@ -1173,15 +1267,27 @@ where
     }
 }
 
+/// Single StateVar builder instruction.
+///
+/// This is main instruction type for statevar builder. This single instruction map to
+/// single state of statevar of statevar instruction. Simplest way to use this instruction is
+/// using conversion from other types or tuples: `MINF_MAB.into()`, `(MINF_MAB, 3).into()`.
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfBInstrSingleSV<Label> {
+    /// Function for function return 0.
     pub func_fr0: MinInfFunc,
+    /// Function for function return 1.
     pub func_fr1: MinInfFunc,
+    /// Next position for function return 0.
     pub next_fr0: MinInfRelSV<Label>,
+    /// Next position for function return 1.
     pub next_fr1: MinInfRelSV<Label>,
 }
 
 impl<Label: Clone> MinInfBInstrSingleSV<Label> {
+    /// Creates new builder instruction. `func0` and `func1` specifies function for function
+    /// return 0 and 1 respectively. `next0` and `next1` specifies next position for function
+    /// return 0 and 1 respectively.
     pub fn new<IntoRel1, IntoRel2>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1199,6 +1305,8 @@ impl<Label: Clone> MinInfBInstrSingleSV<Label> {
             next_fr1: next1.into(),
         }
     }
+    /// Creates new builder instruction. `func` specifies function for function
+    /// return 0 and 1. `next` specifies next position for function return 0 and 1.
     pub fn new_01<IntoRel: Clone>(func: MinInfFunc, next: IntoRel) -> Self
     where
         MinInfRelSV<Label>: From<IntoRel>,
@@ -1210,6 +1318,9 @@ impl<Label: Clone> MinInfBInstrSingleSV<Label> {
             next_fr1: next.into(),
         }
     }
+    /// Creates new builder instruction. `func0` and `func1` specifies function for function
+    /// return 0 and 1 respectively. `next` specifies next position for function
+    /// return 0 and 1.
     pub fn new_next01<IntoRel: Clone>(func0: MinInfFunc, func1: MinInfFunc, next: IntoRel) -> Self
     where
         MinInfRelSV<Label>: From<IntoRel>,
@@ -1221,6 +1332,9 @@ impl<Label: Clone> MinInfBInstrSingleSV<Label> {
             next_fr1: next.into(),
         }
     }
+    /// Creates new builder instruction. `func` specifies function for function
+    /// return 0 and 1. `next0` and `next1` specifies next position for function
+    /// return 0 and 1 respectively.
     pub fn new_func01<IntoRel1, IntoRel2>(
         func: MinInfFunc,
         next0: IntoRel1,
@@ -1240,6 +1354,8 @@ impl<Label: Clone> MinInfBInstrSingleSV<Label> {
 }
 
 impl<Label> MinInfBInstrSingleSV<Label> {
+    /// Creates builder instruction that position points to next position.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
     pub fn newp(func0: MinInfFunc, func1: MinInfFunc) -> Self {
         Self {
             func_fr0: func0,
@@ -1248,7 +1364,8 @@ impl<Label> MinInfBInstrSingleSV<Label> {
             next_fr1: MinInfRel::<Label>::next().into(),
         }
     }
-
+    /// Creates builder instruction that position points to next position.
+    /// `func` specifies function for function return 0 and 1 respectively.
     pub fn newp_01(func: MinInfFunc) -> Self {
         Self {
             func_fr0: func,
@@ -1259,6 +1376,7 @@ impl<Label> MinInfBInstrSingleSV<Label> {
     }
 }
 
+/// Conversion error for conversion from MinInfBInstrSingleSV to MinInfBInstrSingleSVInt.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum MinInfIntoInstrError {
     #[error("Next state num out of range")]
@@ -1411,12 +1529,22 @@ where
     }
 }
 
+/// Main statevar builder instruction.
+///
+/// This is multi-instruction that includes all statevar values for single instruction.
+/// That instruction type can be used to define instruction for all statevar values
+/// instead single. The simplest way to use that instruction is conversion from other types
+/// or tuples of that types.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MinInfBInstrSV<Label> {
+    /// Single instructons list.
     pub instrs: Vec<MinInfBInstrSingleSV<Label>>,
 }
 
 impl<Label: Clone> MinInfBInstrSV<Label> {
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
     pub fn new_many<IntoRel1, IntoRel2>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1436,6 +1564,10 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             )],
         }
     }
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
+    /// `next_count` defines next statevar state number.
     pub fn new_many_nc<IntoRel1: Clone, IntoRel2: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1461,6 +1593,11 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
+    /// `next_count0` and `nex_count1` defines next statevar state number for
+    /// function return 0 and 1 respectively.
     pub fn new_many_nc2<IntoRel1: Clone, IntoRel2: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1487,6 +1624,9 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next` specifies next position for function return 0 and 1.
     pub fn new_01_many<IntoRel: Clone>(func: MinInfFunc, next: IntoRel) -> Self
     where
         MinInfRel<Label>: From<IntoRel>,
@@ -1500,6 +1640,10 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             )],
         }
     }
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next` specifies next position for function return 0 and 1.
+    /// `next_count` defines next statevar state number.
     pub fn new_01_many_nc<IntoRel: Clone>(
         func: MinInfFunc,
         next: IntoRel,
@@ -1522,6 +1666,11 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next` specifies next position for function return 0 and 1.
+    /// `next_count0` and `nex_count1` defines next statevar state number for
+    /// function return 0 and 1 respectively.
     pub fn new_01_many_nc2<IntoRel: Clone>(
         func: MinInfFunc,
         next: IntoRel,
@@ -1545,6 +1694,9 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next` specifies next position for function return 0 and 1 respectively.
     pub fn new_next01_many<IntoRel: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1562,6 +1714,10 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             )],
         }
     }
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next` specifies next position for function return 0 and 1.
+    /// `next_count` defines next statevar state number.
     pub fn new_next01_many_nc<IntoRel: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1584,6 +1740,11 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                 .collect::<Vec<_>>(),
         }
     }
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next` specifies next position for function return 0 and 1.
+    /// `next_count0` and `nex_count1` defines next statevar state number for
+    /// function return 0 and 1 respectively.
     pub fn new_next01_many_nc2<IntoRel: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1608,6 +1769,9 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func1 specifies function for function return 0 and 1.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
     pub fn new_func01_many<IntoRel1, IntoRel2>(
         func: MinInfFunc,
         next0: IntoRel1,
@@ -1626,6 +1790,10 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             )],
         }
     }
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
+    /// `next_count` defines next statevar state number.
     pub fn new_func01_many_nc<IntoRel1: Clone, IntoRel2: Clone>(
         func: MinInfFunc,
         next0: IntoRel1,
@@ -1649,6 +1817,11 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                 .collect::<Vec<_>>(),
         }
     }
+    /// Creates multi-instruction has same functions and next state for all statevar values.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
+    /// `next_count0` and `nex_count1` defines next statevar state number for
+    /// function return 0 and 1 respectively.
     pub fn new_func01_many_nc2<IntoRel1: Clone, IntoRel2: Clone>(
         func: MinInfFunc,
         next0: IntoRel1,
@@ -1674,6 +1847,9 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates new multi-instruction where all nexts positions points to same statevar value.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
     pub fn new_rsv<IntoRel1: Clone, IntoRel2: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1689,8 +1865,11 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates new multi-instruction where all nexts positions points to same statevar value.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next0` and `next1` specifies next position for function return 0 and 1 respectively.
     pub fn new_func01_rsv<IntoRel1: Clone, IntoRel2: Clone>(
-        func0: MinInfFunc,
+        func: MinInfFunc,
         next0: IntoRel1,
         next1: IntoRel2,
     ) -> Self
@@ -1699,14 +1878,17 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         MinInfRelSV<Label>: From<IntoRel2>,
     {
         Self {
-            instrs: vec![MinInfBInstrSingleSV::new(func0, func0, next0, next1)],
+            instrs: vec![MinInfBInstrSingleSV::new(func, func, next0, next1)],
         }
     }
 
+    /// Creates new multi-instruction where all nexts positions points to same statevar value.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next` specifies next position for function return 0 and 1.
     pub fn new_next01_rsv<IntoRel1: Clone>(
         func0: MinInfFunc,
         func1: MinInfFunc,
-        next0: IntoRel1,
+        next: IntoRel1,
     ) -> Self
     where
         MinInfRelSV<Label>: From<IntoRel1>,
@@ -1715,26 +1897,30 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             instrs: vec![MinInfBInstrSingleSV::new(
                 func0,
                 func1,
-                next0.clone(),
-                next0,
+                next.clone(),
+                next,
             )],
         }
     }
 
-    pub fn new_01_rsv<IntoRel1: Clone>(func0: MinInfFunc, next0: IntoRel1) -> Self
+    /// Creates new multi-instruction where all nexts positions points to same statevar value.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next` specifies next position for function return 0 and 1.
+    pub fn new_01_rsv<IntoRel1: Clone>(func: MinInfFunc, next: IntoRel1) -> Self
     where
         MinInfRelSV<Label>: From<IntoRel1>,
     {
         Self {
             instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func0,
-                next0.clone(),
-                next0,
+                func,
+                func,
+                next.clone(),
+                next,
             )],
         }
     }
 
+    /// Creates new multi-instruction from list of builder instructions.
     pub fn new_binstrs<I, It>(instrs: I) -> Self
     where
         MinInfBuildInstr<Label>: From<It>,
@@ -1756,6 +1942,8 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates new multi-instruction from list of builder instructions.
+    /// `next_state_num` specifies next statevar state number.
     pub fn new_binstrs_nextstate<I, It>(instrs: I, val: usize, next_state_num: usize) -> Self
     where
         MinInfBuildInstr<Label>: From<It>,
@@ -1777,6 +1965,9 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates new multi-instruction from list of builder instructions with
+    /// additional list of next statevar values (`vals`).
+    /// `next_state_num` specifies next statevar state number.
     pub fn new_binstr_nextvals<It, Iv>(instr: It, vals: Iv, next_state_num: usize) -> Self
     where
         Iv: IntoIterator<Item = usize>,
@@ -1798,6 +1989,8 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates new multi-instruction from list of builder instructions with
+    /// additional list of next statevar values and nextstatevar state numbers (`vals`).
     pub fn new_binstr_nextstates<It, Iv>(instr: It, nextstates: Iv) -> Self
     where
         Iv: IntoIterator<Item = (usize, usize)>,
@@ -1819,6 +2012,7 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates new multi-instruction.
     pub fn new<I, It>(instrs: I) -> Self
     where
         MinInfBInstrSingleSV<Label>: From<It>,
@@ -1854,6 +2048,8 @@ impl<Label: Clone + Debug> MinInfBInstrSV<Label> {
 }
 
 impl<Label: Clone> MinInfBInstrSV<Label> {
+    /// Creates multi-instruction that position points to next position.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
     pub fn newp_many(func0: MinInfFunc, func1: MinInfFunc) -> Self {
         Self {
             instrs: vec![MinInfBInstrSingleSV::new(
@@ -1864,6 +2060,9 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             )],
         }
     }
+    /// Creates multi-instruction that position points to next position.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next_count` defines next statevar state number.
     pub fn newp_many_nc(func0: MinInfFunc, func1: MinInfFunc, next_count: usize) -> Self {
         Self {
             instrs: (0..next_count)
@@ -1878,6 +2077,10 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                 .collect::<Vec<_>>(),
         }
     }
+    /// Creates multi-instruction that position points to next position.
+    /// `func0` and `func1` specifies function for function return 0 and 1 respectively.
+    /// `next_count0` and `nex_count1` defines next statevar state number for
+    /// function return 0 and 1 respectively.
     pub fn newp_many_nc2(
         func0: MinInfFunc,
         func1: MinInfFunc,
@@ -1898,6 +2101,8 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         }
     }
 
+    /// Creates multi-instruction that position points to next position.
+    /// `func` specifies function for function return 0 and 1.
     pub fn newp_01_many(func: MinInfFunc) -> Self {
         Self {
             instrs: vec![MinInfBInstrSingleSV::new(
@@ -1908,6 +2113,9 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
             )],
         }
     }
+    /// Creates multi-instruction that position points to next position.
+    /// `func` specifies function for function return 0 and 1 respectively.
+    /// `next_count` defines next statevar state number.
     pub fn newp_01_many_nc(func: MinInfFunc, next_count: usize) -> Self {
         Self {
             instrs: (0..next_count)
@@ -1922,6 +2130,10 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
                 .collect::<Vec<_>>(),
         }
     }
+    /// Creates multi-instruction that position points to next position.
+    /// `func` specifies function for function return 0 and 1.
+    /// `next_count0` and `nex_count1` defines next statevar state number for
+    /// function return 0 and 1 respectively.
     pub fn newp_01_many_nc2(func: MinInfFunc, next_count0: usize, next_count1: usize) -> Self {
         Self {
             instrs: (0..std::cmp::max(next_count0, next_count1))
@@ -2079,6 +2291,18 @@ where
     }
 }
 
+/// Main builder with statevar.
+///
+/// Statevar is feature that adds extra state variable that emulated by duplicating instructions
+/// in form:
+///
+/// `base + state_num * instruction_number + statevar_value`.
+///
+/// Base is base position of statevar code. The state_num is number of statevar states for
+/// instruction. It defines capacity of statevar - number of possible values.
+/// The statevar_value is current statevar value. By default single instruction next position
+/// points to same statevar value in next multi-instruction. It can be changed by applying
+/// additional statevar value to multi-instruction.
 #[derive(Clone, Debug)]
 pub struct MinInfWithStateVar<Builder> {
     builder: Builder,
@@ -2092,11 +2316,14 @@ impl<Builder: Default> Default for MinInfWithStateVar<Builder> {
 }
 
 impl<Builder> MinInfWithStateVar<Builder> {
+    /// Creates new statevar builder. It creates from normal builder with MinInfBInstrSingleSVInt
+    /// instructions.
     pub fn new(builder: Builder, state_num: usize) -> Self {
         assert_ne!(state_num, 0);
         Self { builder, state_num }
     }
 
+    /// Free statevar state builder.
     pub fn free(self) -> Builder {
         self.builder
     }
@@ -2116,6 +2343,7 @@ impl<Builder> MinInfStateNumTrait for MinInfWithStateVar<Builder> {
     }
 }
 
+/// Error for statevar builder.
 #[derive(Debug, thiserror::Error)]
 pub enum MinInfWithStateVarError<IError> {
     #[error("IntoInstr: {0}")]
@@ -2214,13 +2442,21 @@ where
 
 // Local label handler
 
+/// Wrapper for local labels.
+///
+/// This wrapper embed builder and provide ability to operate on local labels.
+/// Global labels are created in form `name+separator+label`.
+/// Any added label will be transformed into global label. The Wrapper provides
+/// method `t` to get global label from local label.
 pub struct LocalLabels<'a, Builder, Label> {
     name: Label,
     sep: Label,
+    /// Builder.
     pub b: &'a mut Builder,
 }
 
 impl<'a, Builder, Label> LocalLabels<'a, Builder, Label> {
+    /// Creates new local labels wrapper. `name` is prefix for global labels.
     pub fn new<L>(b: &'a mut Builder, name: L) -> Self
     where
         Label: From<L> + DefaultSep,
@@ -2231,6 +2467,8 @@ impl<'a, Builder, Label> LocalLabels<'a, Builder, Label> {
             b,
         }
     }
+    /// Creates new local labels wrapper. `name` is prefix for global labels.
+    /// `sep` is separator.
     pub fn new_with_sep<L, L2>(b: &'a mut Builder, name: L, sep: L2) -> Self
     where
         Label: From<L> + From<L2>,
@@ -2248,6 +2486,7 @@ where
     Label: Clone + LabelJoin<Label>,
     Label: From<Label>,
 {
+    /// Returns global label from local label.
     pub fn t<L>(&self, label: L) -> Label
     where
         Label: From<L>,
@@ -2312,9 +2551,13 @@ where
     }
 }
 
+/// Simple builder that uses string labels and standard instructions.
 pub type MISimpleBuilder = MinInfBuilder<String, MinInfBuildInstr<String>>;
+/// Root builder for statevar builder.
 pub type MIStdSVRootBuilder = MinInfBuilder<String, MinInfBInstrSingleSVInt<String>>;
+/// Standard statevar builder that uses string labels and multi-instruction.
 pub type MIStdSVBuilder = MinInfWithStateVar<MIStdSVRootBuilder>;
+/// Creates new statevar builder.
 pub fn mi_std_sv_builder_new(state_num: usize) -> MIStdSVBuilder {
     MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num)
 }
