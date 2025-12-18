@@ -61,6 +61,22 @@ pub enum HandlerBuilderError<CE> {
 // ma_ldh_check_name_base and ma_ldh_check_name_base.
 // - routine name of check and fix stack before call LongData.
 
+/// Handler builder - integrates handlers with builder.
+///
+/// Trait parameters are: Builder - builder, Label - used label types, Instr - instruction
+/// stored as code in builder, PutInstr - instruction to put to as add_instr.
+///
+/// HandlerBuilder is object that integrates handlers with builder. It provides simple interface
+/// to manage routines, short data, indirect jumps and long data.
+/// Adding routine is simple, just use `add_routine` and use returned HandlerBuilder.
+/// It possible to call routine recursively before finish routine.
+/// Similar way, management for long data: just create long data handler and add data.
+///
+/// Some special parameters: `ma_return_bits` - optional specifies default return bits for
+/// routine handlers that store stack in memory address.
+/// tb_return_bits - optional specifies default return bits for
+/// routine handlers that store stack in temp buffer.
+/// If one of these parameters is not specified then routine handlers calculates return bits.
 pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     pub b: Builder,
     routine_map: Rc<RefCell<BTreeMap<String, (RefCell<RoutineHandler<Label>>, Rc<RefCell<Self>>)>>>,
@@ -80,10 +96,13 @@ pub struct HandlerBuilder<Builder, Label, Instr, PutInstr> {
     _phi: std::marker::PhantomData<Instr>,
 }
 
+/// HandlerBuilder skip error (for skip_ret).
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum HandlerBuilderSkipError<BAE> {
+    /// No return bits set.
     #[error("HandlerBuilder: No return bits set")]
     NoReturnBitsSet,
+    /// Builder error.
     #[error("HandlerBuilder: BuilderError {0}")]
     BuilderError(#[from] BAE),
 }
@@ -128,6 +147,8 @@ where
     Label: Clone + From<Label> + From<String> + DefaultSep + std::fmt::Display,
     MinInfRel<Label>: From<Label>,
 {
+    /// Creates new handler builder with given builder and optional parameters
+    /// `ma_return_bits` and `tb_return_bits` to specify return bits.
     pub fn new(b: Builder, ma_return_bits: Option<usize>, tb_return_bits: Option<usize>) -> Self {
         Self {
             b,
@@ -148,6 +169,9 @@ where
     }
 
     // Creator provides check fix for LongDatahandler.
+    /// Creates new handler builder with given builder and optional parameters
+    /// `ma_return_bits` and `tb_return_bits` to specify return bits.
+    /// This creator for SafeLDH that check if LongDataHandler can breaks stack limit.
     pub fn new_safe_ldh<L>(
         b: Builder,
         ma_return_bits: Option<usize>,
@@ -176,6 +200,8 @@ where
         }
     }
 
+    /// Creates new handler builder with given builder and optional parameter
+    /// `return_bits` for all routine handlers.
     pub fn new_1(b: Builder, return_bits: Option<usize>) -> Self {
         Self {
             b,
@@ -196,6 +222,9 @@ where
     }
 
     // Creator provides check fix for LongDatahandler.
+    /// Creates new handler builder with given builder and optional parameter
+    /// `return_bits` for all routine handlers.
+    /// This creator for SafeLDH that check if LongDataHandler can breaks stack limit.
     pub fn new_1_safe_ldh<L>(
         b: Builder,
         return_bits: Option<usize>,
@@ -261,31 +290,38 @@ where
         }
     }
 
+    /// Returns `ma_return_bits` - return bits for routine handler at memory address.
     pub fn ma_return_bits(&self) -> Option<usize> {
         self.ma_return_bits
     }
 
+    /// Returns `ma_return_bits` - return bits for routine handler at temp buffer.
     pub fn tb_return_bits(&self) -> Option<usize> {
         self.tb_return_bits
     }
 
+    /// Returns routine map.
     pub fn routine_map(
         &self,
     ) -> Ref<'_, BTreeMap<String, (RefCell<RoutineHandler<Label>>, Rc<RefCell<Self>>)>> {
         self.routine_map.borrow()
     }
+    /// Returns indirect jumps map.
     pub fn indjump_map(&self) -> Ref<'_, BTreeMap<String, IndirectJumpHandler<Label>>> {
         self.indjump_map.borrow()
     }
+    /// Returns LongData handler map.
     pub fn longdata_handler_map(
         &self,
     ) -> Ref<'_, BTreeMap<String, RefCell<LongDataHandler<Label>>>> {
         self.longdata_handler_map.borrow()
     }
+    /// Returns data handler map.
     pub fn data_handler_map(&self) -> Ref<'_, BTreeMap<String, DataHandler<Label>>> {
         self.data_handler_map.borrow()
     }
 
+    /// Tries to return routine handler for given routine.
     pub fn try_routine_handler(
         &self,
         name: &str,
@@ -300,10 +336,12 @@ where
             Err(HandlerBuilderError::RoutineNotFound(name.to_string()))
         }
     }
+    /// Returns routine handler for given routine.
     pub fn routine_handler(&self, name: &str) -> Ref<'_, RefCell<RoutineHandler<Label>>> {
         self.try_routine_handler(name).unwrap()
     }
 
+    /// Tries to return LongData handler.
     pub fn try_longdata_handler(
         &self,
         name: &str,
@@ -318,11 +356,15 @@ where
             ))
         }
     }
+    /// Returns LongData handler.
     pub fn longdata_handler(&self, name: &str) -> Ref<'_, RefCell<LongDataHandler<Label>>> {
         self.try_longdata_handler(name).unwrap()
     }
 
     // indirect jumps
+    /// Tries to add indirect jump with name `name`, with table `labels` and temp_buffer,
+    /// and reusage `reuse`. If `temp_buffer` is true then jump index stored in temp buffer,
+    /// otherwise in memory address. If `reuse` then jump index can be reused.
     pub fn try_add_indjump<I: IntoIterator<Item = Label>>(
         &mut self,
         name: &str,
@@ -340,6 +382,9 @@ where
         );
         Ok(())
     }
+    /// Adds indirect jump with name `name`, with table `labels` and temp_buffer,
+    /// and reusage `reuse`. If `temp_buffer` is true then jump index stored in temp buffer,
+    /// otherwise in memory address. If `reuse` then jump index can be reused.
     pub fn add_indjump<I: IntoIterator<Item = Label>>(
         &mut self,
         name: &str,
@@ -350,6 +395,9 @@ where
         self.try_add_indjump(name, labels, temp_buffer, reuse)
             .unwrap();
     }
+    /// Tries to add indirect jump with name `name`, with table `labels` and temp_buffer,
+    /// and reusage `reuse`. If `temp_buffer` is true then jump index stored in temp buffer,
+    /// otherwise in memory address. If `reuse` then jump index can be reused.
     pub fn try_add_indjump_l<L: Clone, I: IntoIterator<Item = Label>>(
         &mut self,
         name: L,
@@ -371,6 +419,9 @@ where
         );
         Ok(())
     }
+    /// Adds indirect jump with name `name`, with table `labels` and temp_buffer,
+    /// and reusage `reuse`. If `temp_buffer` is true then jump index stored in temp buffer,
+    /// otherwise in memory address. If `reuse` then jump index can be reused.
     pub fn add_indjump_l<L: Clone, I: IntoIterator<Item = Label>>(
         &mut self,
         name: L,
@@ -383,6 +434,9 @@ where
         self.try_add_indjump_l(name, labels, temp_buffer, reuse)
             .unwrap();
     }
+    /// Tries to add indirect jump with name `name`, with table `labels` and temp_buffer,
+    /// and reusage `reuse`. If `temp_buffer` is true then jump index stored in temp buffer,
+    /// otherwise in memory address. If `reuse` then jump index can be reused.
     pub fn try_add_indjump_ll<L: Clone, L2, I: IntoIterator<Item = L2>>(
         &mut self,
         name: L,
@@ -404,6 +458,9 @@ where
         );
         Ok(())
     }
+    /// Adds indirect jump with name `name`, with table `labels` and temp_buffer,
+    /// and reusage `reuse`. If `temp_buffer` is true then jump index stored in temp buffer,
+    /// otherwise in memory address. If `reuse` then jump index can be reused.
     pub fn add_indjump_ll<L: Clone, L2, I: IntoIterator<Item = L2>>(
         &mut self,
         name: L,
@@ -417,6 +474,7 @@ where
             .unwrap();
     }
 
+    /// Tries to get indirect jump label. `name` is index jump name.
     pub fn try_indjump(&self, name: &str) -> Result<Label, HandlerBuilderError<()>> {
         if let Some(indjump) = self.indjump_map.borrow().get(name) {
             Ok(indjump.ind_jump())
@@ -424,10 +482,12 @@ where
             Err(HandlerBuilderError::IndJumpNotFound(name.to_string()))
         }
     }
+    /// Gets indirect jump label. `name` is index jump name.
     pub fn indjump(&self, name: &str) -> Label {
         self.try_indjump(name).unwrap()
     }
 
+    /// Returns true if given indirect jump exists.
     pub fn has_indjump(&self, name: &str) -> bool {
         self.indjump_map.borrow().contains_key(name)
     }
@@ -444,6 +504,8 @@ where
 {
     // suffix _jb - with jump_bits
     // once indirect jumps
+    /// Tries to make single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters. Optional `jump_bits` are jump bits.
     pub fn try_once_indjump_jb<I: IntoIterator<Item = Label>>(
         &mut self,
         labels: I,
@@ -465,6 +527,8 @@ where
         Ok(())
     }
 
+    /// Tries to make single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters. Optional `jump_bits` are jump bits.
     pub fn try_once_indjump_jb_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         labels: I,
@@ -489,6 +553,8 @@ where
         Ok(())
     }
 
+    /// Makes single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters. Optional `jump_bits` are jump bits.
     pub fn once_indjump_jb<I: IntoIterator<Item = Label>>(
         &mut self,
         labels: I,
@@ -503,6 +569,8 @@ where
             .unwrap();
     }
 
+    /// Makes single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters. Optional `jump_bits` are jump bits.
     pub fn once_indjump_jb_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         labels: I,
@@ -518,6 +586,8 @@ where
             .unwrap();
     }
 
+    /// Tries to make single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters.
     pub fn try_once_indjump<I: IntoIterator<Item = Label>>(
         &mut self,
         labels: I,
@@ -535,6 +605,8 @@ where
         self.try_once_indjump_jb(labels, temp_buffer, reuse, None)
     }
 
+    /// Tries to make single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters.
     pub fn try_once_indjump_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         labels: I,
@@ -555,6 +627,8 @@ where
         self.try_once_indjump_jb_l(labels, temp_buffer, reuse, None)
     }
 
+    /// Makes single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters.
     pub fn once_indjump<I: IntoIterator<Item = Label>>(
         &mut self,
         labels: I,
@@ -567,6 +641,8 @@ where
         self.try_once_indjump(labels, temp_buffer, reuse).unwrap();
     }
 
+    /// Makes single indirect jump that used only once. `labels` is table of jumps,
+    /// temp_buffer, reuse are indirect jump parameters. Optional `jump_bits` are jump bits.
     pub fn once_indjump_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         labels: I,
@@ -614,6 +690,9 @@ where
     }
 
     // long data
+    /// Tries to add LongData handler with name `name` and temp_buffer and per_bits
+    /// parameters. If `temp_buffer` is true then data will be stored in temp buffer, otherwise
+    /// in memory address. `per_bits` - bits per data bit in sequential data.
     pub fn try_add_longdata_handler(
         &mut self,
         name: &str,
@@ -635,11 +714,16 @@ where
         self.add_longdata_handler_check(name, temp_buffer)?;
         Ok(())
     }
+    /// Adds LongData handler with name `name` and temp_buffer and per_bits
+    /// parameters. If `temp_buffer` is true then data will be stored in temp buffer, otherwise
+    /// in memory address. `per_bits` - bits per data bit in sequential data.
     pub fn add_longdata_handler(&mut self, name: &str, temp_buffer: bool, per_bits: usize) {
         self.try_add_longdata_handler(name, temp_buffer, per_bits)
             .unwrap();
     }
 
+    /// Tries to add LongData with return jump `jump`. `data` specifies data to put.
+    /// `hname` is LongData handler.
     pub fn try_add_longdata<L>(
         &mut self,
         hname: &str,
@@ -659,6 +743,8 @@ where
             ))
         }
     }
+    /// Adds LongData with return jump `jump`. `data` specifies data to put.
+    /// `hname` is LongData handler.
     pub fn add_longdata<L>(&mut self, hname: &str, data: (&[u8], u8, u8), jump: L) -> Label
     where
         Label: From<L>,
