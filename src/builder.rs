@@ -4,9 +4,9 @@ use std::hash::Hash;
 
 use super::*;
 
-//
-
+/// Trait for label joining
 pub trait LabelJoin<Rhs: ?Sized = Self> {
+    /// Modifies label by adding second label.
     fn label_join(&mut self, rhs: &Rhs);
 }
 
@@ -34,7 +34,9 @@ impl<T: Clone> LabelJoin<[T]> for Vec<T> {
     }
 }
 
+/// Adds default separator.
 pub trait DefaultSep {
+    /// Returns default separator for label type.
     fn default_sep() -> Self;
 }
 
@@ -58,10 +60,17 @@ impl<T: DefaultSep> DefaultSep for Vec<T> {
 
 // Builder
 
+/// Type of label position. It includes label and function return.
+///
+/// This is type of position to locate machine function (single state has two functions).
+/// While operating on code only state is position.
 pub type LabelPos<Label> = (Label, bool);
 
+/// Adds ability to adding labels. It is simple interface to adding labels to code.
 pub trait MinInfLabelTrait<Label> {
+    /// Error type.
     type Error;
+    /// Adds label at current position at code. It panics if failed.
     fn add_label<L: Clone + Debug>(&mut self, label: L)
     where
         Self::Error: Debug,
@@ -69,10 +78,13 @@ pub trait MinInfLabelTrait<Label> {
     {
         self.try_add_label(label).unwrap();
     }
+    /// Tries to add label at current position at code.
     fn try_add_label<L: Clone + Debug>(&mut self, label: L) -> Result<(), Self::Error>
     where
         Label: From<L>;
+    /// Returns label map.
     fn get_label_map(&self) -> &BTreeMap<Label, usize>;
+    /// Adds label at current position at code. It panics if failed. Shortcut for `add_label`.
     fn l<L: Clone + Debug>(&mut self, label: L)
     where
         Self::Error: Debug,
@@ -82,8 +94,11 @@ pub trait MinInfLabelTrait<Label> {
     }
 }
 
+/// Adds ability to adding code. `Instr` is type of instructions.
 pub trait MinInfBuilderTrait<Label, Instr> {
+    /// Error type.
     type Error;
+    /// Adds an instruction at current position at code.
     fn add_instr<I>(&mut self, instr: I)
     where
         Self::Error: Debug,
@@ -91,9 +106,11 @@ pub trait MinInfBuilderTrait<Label, Instr> {
     {
         self.try_add_instr(instr).unwrap();
     }
+    /// Tries to add an instruction at current position at code.
     fn try_add_instr<I>(&mut self, instr: I) -> Result<(), Self::Error>
     where
         Instr: From<I>;
+    /// Adds an instruction at current position at code. Shortcut for `add_instr`.
     fn i<I>(&mut self, instr: I)
     where
         Self::Error: Debug,
@@ -103,26 +120,39 @@ pub trait MinInfBuilderTrait<Label, Instr> {
     }
 }
 
+/// Adds ability to change label. This trait used mainly internally.
 pub trait MinInfChangeLabelTrait<Label> {
+    /// Changes labels by way defined by function. Specified function returns new label.
+    /// If `only_defined` is true then changes only labels that has some location in code.
+    /// Otherwise change all labels included undefined labels.
     fn change_labels<F: Fn(&Label) -> Label>(&mut self, f: F, only_defined: bool);
 }
 
+/// Adds ability to get code. `Instr` is type of instructions.
 pub trait MinInfCodeTrait<Label, Instr> {
+    /// Returns code (list of instructions).
     fn get_code(&self) -> &Vec<Instr>;
 }
 
+/// Adds ability to join builders with its code.
 pub trait MinInfJoinTrait {
+    /// Error type.
     type Error;
+    /// Tries to join builders together. First is self and second is `second`.
     fn join(&mut self, second: Self) -> Result<(), Self::Error>
     where
         Self: Sized;
 }
 
+/// Adds ability to generate code. `Instr` is type of instructions.
 pub trait MinInfToCodeTrait<Label, Instr> {
+    /// Error type.
     type Error;
+    /// Tries to generate code with label map.
     fn try_to_code(self) -> Result<(Vec<Instr>, Vec<(Label, usize)>), Self::Error>
     where
         Self: Sized;
+    /// Generates code. Panics if failed.
     fn to_code(self) -> (Vec<Instr>, Vec<(Label, usize)>)
     where
         Self: Sized,
@@ -132,19 +162,27 @@ pub trait MinInfToCodeTrait<Label, Instr> {
     }
 }
 
+/// Adds ability to manage number of states reserved for variable.
 pub trait MinInfStateNumTrait {
+    /// Returns current state number for variable.
     fn state_num(&self) -> usize;
+    /// Switch to other state number for variable.
     fn switch(&mut self, state_num: usize) -> usize;
 }
 
 // Just append code to other self in some position.
 // WARNING: It can be dangerous for code.
+/// Adds ability to append code. It should be used internally. It doesn't resolve control flows.
 pub trait MinInfMultiAppendTrait {
     type Error;
+    /// Tries to append multiple code in order to code. Entries of list are
+    /// position at current code and builder with code to append.
     fn try_multi_append<'a, I>(&mut self, appends: I) -> Result<(), Self::Error>
     where
         I: IntoIterator<Item = (usize, &'a Self)>,
         Self: 'a;
+    /// Appends multiple code in order to code. Entries of list are
+    /// position at current code and builder with code to append.
     fn multi_append<'a, I>(&mut self, appends: I)
     where
         I: IntoIterator<Item = (usize, &'a Self)>,
@@ -155,10 +193,18 @@ pub trait MinInfMultiAppendTrait {
     }
 }
 
+/// Type of relative position in code.
+///
+/// It defines optional label and offset to label that can be negative.
+/// If optional label is not specified then uses base position as current position at code.
+/// Simples way to operate with relative positions are conversion from other types:
+/// `"label1".into()`, `("label", 2).into()`.
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MinInfRel<Label> {
     // If label is none then is relative to current position.
+    /// Optional label.
     pub label: Option<Label>,
+    /// Offset. It can be negative.
     pub offset: isize,
 }
 
@@ -217,6 +263,7 @@ impl<Label> From<(Label, isize)> for MinInfRel<Label> {
 }
 
 impl<Label> MinInfRel<Label> {
+    /// Creates new relative position with label and offset.
     #[inline]
     pub fn new(label: Label, offset: isize) -> Self {
         Self {
@@ -224,13 +271,15 @@ impl<Label> MinInfRel<Label> {
             offset,
         }
     }
+    /// Gets current position at code.
     #[inline]
     pub fn cur() -> Self {
         Self {
             label: None,
-            offset: 1,
+            offset: 0,
         }
     }
+    /// Gets next position at code.
     #[inline]
     pub fn next() -> Self {
         Self {
@@ -238,6 +287,7 @@ impl<Label> MinInfRel<Label> {
             offset: 1,
         }
     }
+    /// Gets relative position to current position.
     #[inline]
     pub fn rel(offset: isize) -> Self {
         Self {

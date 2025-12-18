@@ -58,6 +58,11 @@ where
 // Map in form: (index,state). Returned map in original order of input map.
 
 // Returns new code and new map.
+
+/// Removes paths that will not be visited (dead code) from code.
+///
+/// Function removes all paths that will not be visited (dead code) from code and returns
+/// new code and new map. Map is list of indexed states.
 pub fn only_visited_states<Map, Idx>(
     code: Vec<MinInfInstr>,
     start: MinInfPos,
@@ -198,6 +203,12 @@ const INSTR_REPLACEMENTS_2_1: [([MinInfFunc; 2], MinInfFunc); 60] = [
     ([MINF_TBRW1, MINF_TBRW1], MINF_TBRW1),
 ];
 
+/// Removes code that doesn't impact to next instructions and next results.
+///
+/// Function removes all instructions that doesn't impact ot next instructions and results.
+/// For example: chain [TBR, MARF] can replaced by one MARF, because result of TBR will be ignored.
+/// Function returns new optimized code and new map for this code.
+/// Map is list of indexed states.
 pub fn remove_no_impacts<Map, Idx>(
     mut code: Vec<MinInfInstr>,
     start: MinInfPos,
@@ -371,6 +382,13 @@ where
     only_visited_states(code, start, map)
 }
 
+/// Removes code that doesn't impact to next instructions and next results multiple times.
+///
+/// Function removes all instructions that doesn't impact ot next instructions and results.
+/// For example: chain [TBR, MARF] can replaced by one MARF, because result of TBR will be ignored.
+/// Function returns new optimized code and new map for this code.
+/// This function repeat that optimization at most `iter_count` times.
+/// Map is list of indexed states.
 pub fn remove_no_impacts_many<Map, Idx>(
     code: Vec<MinInfInstr>,
     start: MinInfPos,
@@ -597,6 +615,14 @@ fn join_subgraphs(
     }
 }
 
+/// Deduplicates subgraphs (paths) in code.
+///
+/// Functions deduplicates subgraphs (paths) in code. Deduplicated subgraphs are direct acyclic
+/// graphs (subgraphs without loops). Maximal depth (length of paths in subgraphs) is `max_depth`.
+/// The `sort_depth` defines subgraph of depth that will be sorted.
+/// `sort_depth` should be smaller than `max_depth`. Default value of `max_depth` is 24 and
+/// default value of `sort_depth` is 6. Function returns deduplicated code and map to this code.
+/// Map is list of indexed states.
 pub fn dedup_subgraphs<Map, Idx>(
     code: Vec<MinInfInstr>,
     map: Map,
