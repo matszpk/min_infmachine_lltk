@@ -8,38 +8,42 @@ use std::ops::{Deref, DerefMut};
 use std::rc::Rc;
 
 // CE - call error type
+/// Handler builder error.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum HandlerBuilderError<CE> {
+    /// Routine already exists.
     #[error("BuilderHandler: Routine {0} already exists")]
     RoutineAlreadyExists(String),
+    /// Routine not found
     #[error("BuilderHandler: Routine {0} not found")]
     RoutineNotFound(String),
+    /// Indirect jump already exists.
     #[error("BuilderHandler: IndirectJump {0} already exists")]
     IndJumpAlreadyExists(String),
+    /// Indirect jump not found.
     #[error("BuilderHandler: IndirectJump {0} not found")]
     IndJumpNotFound(String),
+    /// LongData handler already exists.
     #[error("BuilderHandler: LongDataHandler {0} already exists")]
     LongDataHandlerAlreadyExists(String),
+    /// LongData handler not found.
     #[error("BuilderHandler: LongDataHandler {0} not found")]
     LongDataHandlerNotFound(String),
+    /// LongData error.
     #[error("BuilderHandler: LongDataError: {0}")]
     LongDataError(LongDataSetError),
+    /// Data handler already exists.
     #[error("BuilderHandler: DataHandler {0} already exists")]
     DataHandlerAlreadyExists(String),
+    /// Data handler not found.
     #[error("BuilderHandler: DataHandler {0} not found")]
     DataHandlerNotFound(String),
+    /// LDHStart defined.
     #[error("LDHStartsDefined")]
     LDHStartsDefined,
+    /// Internal error.
     #[error("BuilderHandler: Internal: {0}")]
     Internal(#[from] CE),
-}
-
-#[derive(Clone, Debug, thiserror::Error)]
-pub enum HBLongDataCallError<LAE, BAE> {
-    #[error("LDC: {0}")]
-    LongDataCall(#[from] LongDataCallError<LAE, BAE>),
-    #[error("RHC: {0}")]
-    RoutineCall(#[from] RoutineHandlerError<LAE, BAE>),
 }
 
 // INFO about check_fix for LongDataHandler. LongDataHandler uses sequential memory
