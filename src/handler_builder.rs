@@ -753,6 +753,7 @@ where
         self.try_add_longdata(hname, data, jump).unwrap()
     }
 
+    /// Tries to return LongData handler checking and fixing routine label.
     pub fn try_ldh_check_fix_name(
         &self,
         name: &str,
@@ -781,6 +782,7 @@ where
         }
     }
 
+    /// Returns LongData handler checking and fixing routine label.
     pub fn ldh_check_fix_name(&self, name: &str) -> Option<Label> {
         self.try_ldh_check_fix_name(name).unwrap()
     }
@@ -812,6 +814,10 @@ where
     MinInfRel<Label>: From<Label>,
 {
     // Data handler
+    /// Tries to add data handler with name, data_bits, per_bits, jump and temp_buffer
+    /// parameters. `data_bits` length of data, `per_bits` - bits per data bit, jump is
+    /// return jump label. If temp_buffer is true then data put to temp buffer, otherwise
+    /// put to memory address.
     pub fn try_add_data_handler(
         &mut self,
         name: &str,
@@ -832,6 +838,10 @@ where
         );
         Ok(())
     }
+    /// Adds data handler with name, data_bits, per_bits, jump and temp_buffer parameters.
+    /// `data_bits` length of data, `per_bits` - bits per data bit, jump is
+    /// return jump label. If temp_buffer is true then data put to temp buffer, otherwise
+    /// put to memory address.
     pub fn add_data_handler(
         &mut self,
         name: &str,
@@ -844,6 +854,10 @@ where
             .unwrap();
     }
 
+    /// Tries to add data handler with name, data_bits, per_bits, jump and temp_buffer
+    /// parameters. `data_bits` length of data, `per_bits` - bits per data bit, jump is
+    /// return jump label. If temp_buffer is true then data put to temp buffer, otherwise
+    /// put to memory address.
     pub fn try_add_data_handler_l<L: Clone>(
         &mut self,
         name: L,
@@ -866,6 +880,10 @@ where
         );
         Ok(())
     }
+    /// Adds data handler with name, data_bits, per_bits, jump and temp_buffer parameters.
+    /// `data_bits` length of data, `per_bits` - bits per data bit, jump is
+    /// return jump label. If temp_buffer is true then data put to temp buffer, otherwise
+    /// put to memory address.
     pub fn add_data_handler_l<L: Clone>(
         &mut self,
         name: L,
@@ -880,6 +898,10 @@ where
             .unwrap();
     }
 
+    /// Tries to add data handler with name, data_bits, per_bits, jump and temp_buffer
+    /// parameters. `data_bits` length of data, `per_bits` - bits per data bit, jump is
+    /// return jump label. If temp_buffer is true then data put to temp buffer, otherwise
+    /// put to memory address.
     pub fn try_add_data_handler_ll<L: Clone, L2>(
         &mut self,
         name: L,
@@ -902,6 +924,10 @@ where
         );
         Ok(())
     }
+    /// Adds data handler with name, data_bits, per_bits, jump and temp_buffer parameters.
+    /// `data_bits` length of data, `per_bits` - bits per data bit, jump is
+    /// return jump label. If temp_buffer is true then data put to temp buffer, otherwise
+    /// put to memory address.
     pub fn add_data_handler_ll<L: Clone, L2>(
         &mut self,
         name: L,
@@ -916,14 +942,17 @@ where
             .unwrap();
     }
 
+    /// Returns true if given LongData handler exists.
     pub fn has_longdata_handler(&self, name: &str) -> bool {
         self.longdata_handler_map.borrow().contains_key(name)
     }
 
+    /// Returns true if given data handler exists.
     pub fn has_data_handler(&self, name: &str) -> bool {
         self.data_handler_map.borrow().contains_key(name)
     }
 
+    /// Tries to put data using data handler with given name.
     pub fn try_put_data(
         &mut self,
         name: &str,
@@ -935,6 +964,7 @@ where
             Err(HandlerBuilderError::DataHandlerNotFound(name.to_string()))
         }
     }
+    /// Puts data using data handler with given name.
     pub fn put_data(&mut self, name: &str, data: usize) -> Label {
         self.try_put_data(name, data).unwrap()
     }
@@ -948,6 +978,9 @@ where
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
     // return value: reference to new routine builder and return label
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_x(
         &mut self,
         name: &str,
@@ -979,6 +1012,9 @@ where
         Ok((newrb, ret_label))
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_x(
         &mut self,
         name: &str,
@@ -988,6 +1024,9 @@ where
         self.try_add_routine_x(name, temp_buffer, rb).unwrap()
     }
 
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_x_l<L: Clone>(
         &mut self,
         name: L,
@@ -1023,6 +1062,9 @@ where
         Ok((newrb, ret_label))
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_x_l<L: Clone>(
         &mut self,
         name: L,
@@ -1035,6 +1077,9 @@ where
         self.try_add_routine_x_l(name, temp_buffer, rb).unwrap()
     }
 
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_x_ll(
         &mut self,
         name: Label,
@@ -1067,6 +1112,9 @@ where
         Ok((newrb, ret_label))
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_x_ll(
         &mut self,
         name: Label,
@@ -1078,6 +1126,10 @@ where
 
     //
 
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer` and
+    /// multiple entries given in `rlabels` for routine builder.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_x_with_labels<I: IntoIterator<Item = Label>>(
         &mut self,
         name: &str,
@@ -1110,6 +1162,10 @@ where
         Ok((newrb, ret_label))
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer` and
+    /// multiple entries given in `rlabels` for routine builder.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_x_with_labels<I: IntoIterator<Item = Label>>(
         &mut self,
         name: &str,
@@ -1121,6 +1177,10 @@ where
             .unwrap()
     }
 
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer` and
+    /// multiple entries given in `rlabels` for routine builder.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_x_with_labels_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         name: &str,
@@ -1156,6 +1216,10 @@ where
         Ok((newrb, ret_label))
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer` and
+    /// multiple entries given in `rlabels` for routine builder.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_x_with_labels_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         name: &str,
@@ -1171,6 +1235,10 @@ where
     }
 
     // helper for LocalLabels
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn try_add_routine_x_local<
         Body: FnMut(
             LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
@@ -1193,6 +1261,10 @@ where
         body(loc, ret)
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn add_routine_x_local<
         Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
     >(
@@ -1209,6 +1281,10 @@ where
         .unwrap();
     }
 
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn try_add_routine_x_l_local<
         L: Clone,
         Body: FnMut(
@@ -1235,6 +1311,10 @@ where
         body(loc, ret)
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn add_routine_x_l_local<
         L: Clone,
         Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
@@ -1254,6 +1334,10 @@ where
         .unwrap();
     }
 
+    /// Mainly used internally. Tries to add routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn try_add_routine_x_ll_local<
         Body: FnMut(
             LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
@@ -1276,6 +1360,10 @@ where
         body(loc, ret)
     }
 
+    /// Mainly used internally. Adds routine with name `name`, `temp_buffer`
+    /// for routine builder. If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn add_routine_x_ll_local<
         Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
     >(
@@ -1293,6 +1381,7 @@ where
     }
     //
 
+    /// Returns true if given routine (and its routine handler) exists.
     pub fn has_routine(&self, name: &str) -> bool {
         self.routine_map.borrow().contains_key(name)
     }
@@ -1306,6 +1395,9 @@ where
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
     // return value: reference to new routine builder and return label
+    /// Tries to add routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine(
         &mut self,
         name: &str,
@@ -1317,10 +1409,16 @@ where
         self.try_add_routine_x(name, temp_buffer, Builder::default())
     }
 
+    /// Adds routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine(&mut self, name: &str, temp_buffer: bool) -> (Rc<RefCell<Self>>, Label) {
         self.add_routine_x(name, temp_buffer, Builder::default())
     }
 
+    /// Tries to add routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_l<L: Clone>(
         &mut self,
         name: L,
@@ -1335,6 +1433,9 @@ where
         self.try_add_routine_x_l(name, temp_buffer, Builder::default())
     }
 
+    /// Adds routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_l<L: Clone>(
         &mut self,
         name: L,
@@ -1346,6 +1447,9 @@ where
         self.add_routine_x_l(name, temp_buffer, Builder::default())
     }
 
+    /// Tries to add routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_ll(
         &mut self,
         name: Label,
@@ -1357,10 +1461,17 @@ where
         self.try_add_routine_x_ll(name, temp_buffer, Builder::default())
     }
 
+    /// Adds routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_ll(&mut self, name: Label, temp_buffer: bool) -> (Rc<RefCell<Self>>, Label) {
         self.add_routine_x_ll(name, temp_buffer, Builder::default())
     }
 
+    /// Tries to add routine with name `name`, `temp_buffer` and
+    /// multiple entries given in `rlabels`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_with_labels<I: IntoIterator<Item = Label>>(
         &mut self,
         name: &str,
@@ -1373,6 +1484,9 @@ where
         self.try_add_routine_x_with_labels(name, rlabels, temp_buffer, Builder::default())
     }
 
+    /// Adds routine with name `name`, `temp_buffer` and multiple entries given in `rlabels`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_with_labels<I: IntoIterator<Item = Label>>(
         &mut self,
         name: &str,
@@ -1382,6 +1496,10 @@ where
         self.add_routine_x_with_labels(name, rlabels, temp_buffer, Builder::default())
     }
 
+    /// Tries to add routine with name `name`, `temp_buffer` and
+    /// multiple entries given in `rlabels`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn try_add_routine_with_labels_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         name: &str,
@@ -1397,6 +1515,9 @@ where
         self.try_add_routine_x_with_labels_l(name, rlabels, temp_buffer, Builder::default())
     }
 
+    /// Adds routine with name `name`, `temp_buffer` and multiple entries given in `rlabels`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in memory address.
+    /// It returns new HandlerBuilder for routine and routine return label.
     pub fn add_routine_with_labels_l<L, I: IntoIterator<Item = L>>(
         &mut self,
         name: &str,
@@ -1410,6 +1531,10 @@ where
     }
 
     // helper for LocalLabels
+    /// Tries to add routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn try_add_routine_local<
         Body: FnMut(
             LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
@@ -1425,6 +1550,10 @@ where
         self.try_add_routine_x_local(name, temp_buffer, Builder::default(), body)
     }
 
+    /// Adds routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn add_routine_local<
         Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
     >(
@@ -1440,6 +1569,10 @@ where
         .unwrap();
     }
 
+    /// Tries to add routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn try_add_routine_l_local<
         L: Clone,
         Body: FnMut(
@@ -1459,6 +1592,10 @@ where
         self.try_add_routine_x_l_local(name, temp_buffer, Builder::default(), body)
     }
 
+    /// Adds routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn add_routine_l_local<
         L: Clone,
         Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
@@ -1477,6 +1614,10 @@ where
         .unwrap();
     }
 
+    /// Tries to add routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn try_add_routine_ll_local<
         Body: FnMut(
             LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>,
@@ -1492,6 +1633,10 @@ where
         self.try_add_routine_x_ll_local(name, temp_buffer, Builder::default(), body)
     }
 
+    /// Adds routine with name `name`, `temp_buffer`.
+    /// If temp_buffer is true then stack in temp buffer, otherwise in
+    /// memory address. Routine body will be defined by `body` function that gets LocalLabels
+    /// wrapper and routine label.
     pub fn add_routine_ll_local<
         Body: FnMut(LocalLabels<HandlerBuilder<Builder, Label, Instr, PutInstr>, Label>, Label),
     >(
@@ -1575,6 +1720,8 @@ where
         }
     }
 
+    /// Tries to make call to routine. `func` specifies function to call for
+    /// function return 0 and 1.
     pub fn try_call_01(
         &mut self,
         name: &str,
@@ -1596,6 +1743,8 @@ where
         )?)
     }
 
+    /// Tries to make call to routine. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn try_call(
         &mut self,
         name: &str,
@@ -1619,6 +1768,9 @@ where
         )?)
     }
 
+    /// Tries to make call to routine only for function return 0.
+    /// `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 1.
     pub fn try_call_fr0_01<IntoRel>(
         &mut self,
         name: &str,
@@ -1646,6 +1798,9 @@ where
         )?)
     }
 
+    /// Tries to make call to routine only for function return 0.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively. `rel` specifies jump for function return 1.
     pub fn try_call_fr0<IntoRel>(
         &mut self,
         name: &str,
@@ -1675,6 +1830,9 @@ where
         )?)
     }
 
+    /// Tries to make call to routine only for function return 1.
+    /// `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 0.
     pub fn try_call_fr1_01<IntoRel>(
         &mut self,
         name: &str,
@@ -1702,6 +1860,9 @@ where
         )?)
     }
 
+    /// Tries to make call to routine only for function return 1.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively. `rel` specifies jump for function return 0.
     pub fn try_call_fr1<IntoRel>(
         &mut self,
         name: &str,
@@ -1731,6 +1892,9 @@ where
         )?)
     }
 
+    /// Tries to make call to routine `name` and routine `name2` for function return 0 and
+    /// function return 1 respectively.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn try_call_2_01(
         &mut self,
         name: &str,
@@ -1754,6 +1918,10 @@ where
         )?)
     }
 
+    /// Tries to make call to routine `name` and routine `name2` for function return 0 and
+    /// function return 1 respectively.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn try_call_2(
         &mut self,
         name: &str,
@@ -1790,6 +1958,9 @@ where
         Ok(self.b.try_add_instr(instr)?)
     }
 
+    /// Tries make skip return for given place. If `temp_buffer` is true then place is
+    /// temp buffer, otherwise memory address. This method requires `ma_return_bits` or
+    /// `tb_return_bits` to be set.
     pub fn try_skip_ret(
         &mut self,
         temp_buffer: bool,
@@ -1815,6 +1986,9 @@ where
         Ok(())
     }
 
+    /// Tries make skip back return for given place. If `temp_buffer` is true then place is
+    /// temp buffer, otherwise memory address. This method requires `ma_return_bits` or
+    /// `tb_return_bits` to be set.
     pub fn try_back_ret(
         &mut self,
         temp_buffer: bool,
@@ -1850,14 +2024,21 @@ where
     <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
+    /// Makes call to routine. `func` specifies function to call for
+    /// function return 0 and 1.
     pub fn call_01(&mut self, name: &str, func: MinInfFunc) {
         self.try_call_01(name, func).unwrap();
     }
 
+    /// Makes call to routine. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn call(&mut self, name: &str, func_fr0: MinInfFunc, func_fr1: MinInfFunc) {
         self.try_call(name, func_fr0, func_fr1).unwrap();
     }
 
+    /// Makes call to routine only for function return 0.
+    /// `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 1.
     pub fn call_fr0_01<IntoRel>(&mut self, name: &str, func: MinInfFunc, rel: IntoRel)
     where
         PutInstr: From<(MinInfFunc, MinInfFunc, Label, IntoRel)>,
@@ -1866,6 +2047,9 @@ where
         self.try_call_fr0_01(name, func, rel).unwrap();
     }
 
+    /// Makes call to routine only for function return 0.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively. `rel` specifies jump for function return 1.
     pub fn call_fr0<IntoRel>(
         &mut self,
         name: &str,
@@ -1879,6 +2063,9 @@ where
         self.try_call_fr0(name, func_fr0, func_fr1, rel).unwrap();
     }
 
+    /// Makes call to routine only for function return 1.
+    /// `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 0.
     pub fn call_fr1_01<IntoRel>(&mut self, name: &str, func: MinInfFunc, rel: IntoRel)
     where
         PutInstr: From<(MinInfFunc, MinInfFunc, IntoRel, Label)>,
@@ -1887,6 +2074,9 @@ where
         self.try_call_fr1_01(name, func, rel).unwrap();
     }
 
+    /// Makes call to routine only for function return 1.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively. `rel` specifies jump for function return 0.
     pub fn call_fr1<IntoRel>(
         &mut self,
         name: &str,
@@ -1900,17 +2090,30 @@ where
         self.try_call_fr1(name, func_fr0, func_fr1, rel).unwrap();
     }
 
+    /// Makes call to routine `name` and routine `name2` for function return 0 and
+    /// function return 1 respectively.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn call_2_01(&mut self, name: &str, name2: &str, func: MinInfFunc) {
         self.try_call_2_01(name, name2, func).unwrap()
     }
 
+    /// Makes call to routine `name` and routine `name2` for function return 0 and
+    /// function return 1 respectively.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn call_2(&mut self, name: &str, name2: &str, func_fr0: MinInfFunc, func_fr1: MinInfFunc) {
         self.try_call_2(name, name2, func_fr0, func_fr1).unwrap()
     }
 
+    /// Makes skip return for given place. If `temp_buffer` is true then place is
+    /// temp buffer, otherwise memory address. This method requires `ma_return_bits` or
+    /// `tb_return_bits` to be set.
     pub fn skip_ret(&mut self, temp_buffer: bool) {
         self.try_skip_ret(temp_buffer).unwrap();
     }
+    /// Makes skip back return for given place. If `temp_buffer` is true then place is
+    /// temp buffer, otherwise memory address. This method requires `ma_return_bits` or
+    /// `tb_return_bits` to be set.
     pub fn back_ret(&mut self, temp_buffer: bool) {
         self.try_back_ret(temp_buffer).unwrap();
     }
@@ -1985,6 +2188,8 @@ where
         }
     }
 
+    /// Tries to make call LongData `data` for given LongData handler `hname`.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn try_ld_call_01(
         &mut self,
         hname: &str,
@@ -2004,6 +2209,9 @@ where
             .try_call_01(b, data, func)
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
+    /// Tries to make call LongData `data` for given LongData handler `hname`.
+    /// `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn try_ld_call(
         &mut self,
         hname: &str,
@@ -2025,6 +2233,9 @@ where
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
 
+    /// Tries to make call LongData `data` for given LongData handler `hname` only for
+    /// function return 0. `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 1.
     pub fn try_ld_call_fr0_01<IntoRel>(
         &mut self,
         hname: &str,
@@ -2049,6 +2260,10 @@ where
             .try_call_fr0_01(b, data, func, rel)
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
+    /// Tries to make call LongData `data` for given LongData handler `hname` only for
+    /// function return 0. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
+    /// `rel` specifies jump for function return 1.
     pub fn try_ld_call_fr0<IntoRel>(
         &mut self,
         hname: &str,
@@ -2075,6 +2290,9 @@ where
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
 
+    /// Tries to make call LongData `data` for given LongData handler `hname` only for
+    /// function return 1. `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 0.
     pub fn try_ld_call_fr1_01<IntoRel>(
         &mut self,
         hname: &str,
@@ -2099,6 +2317,10 @@ where
             .try_call_fr1_01(b, data, func, rel)
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
+    /// Tries to make call LongData `data` for given LongData handler `hname` only for
+    /// function return 1. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
+    /// `rel` specifies jump for function return 0.
     pub fn try_ld_call_fr1<IntoRel>(
         &mut self,
         hname: &str,
@@ -2125,6 +2347,9 @@ where
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
 
+    /// Tries to make call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// for function return 0 and function return 1 respectively.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn try_ld_call_2_01(
         &mut self,
         hname: &str,
@@ -2145,6 +2370,10 @@ where
             .try_call_2_01(b, data_fr0, data_fr1, func)
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
+    /// Tries to make call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// for function return 0 and function return 1 respectively.
+    /// `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn try_ld_call_2(
         &mut self,
         hname: &str,
@@ -2167,6 +2396,9 @@ where
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
 
+    /// Tries to make call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// and LongData handler `hname2` for function return 0 and function return 1 respectively.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn try_ld_call_2x_01(
         &mut self,
         hname: &str,
@@ -2188,6 +2420,10 @@ where
             .try_call_2x_01(&mut ldh2.borrow_mut(), b, data_fr0, data_fr1, func)
             .map_err(|e| HandlerBuilderError::Internal(e))
     }
+    /// Tries to make call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// and LongData handler `hname2` for function return 0 and function return 1 respectively.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn try_ld_call_2x(
         &mut self,
         hname: &str,
@@ -2228,9 +2464,14 @@ where
     <Builder as MinInfBuilderTrait<Label, PutInstr>>::Error: Debug,
     <Builder as MinInfLabelTrait<Label>>::Error: Debug,
 {
+    /// Makes call LongData `data` for given LongData handler `hname`.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn ld_call_01(&mut self, hname: &str, data: (&[u8], u8, u8), func: MinInfFunc) {
         self.try_ld_call_01(hname, data, func).unwrap();
     }
+    /// Makes call LongData `data` for given LongData handler `hname`.
+    /// `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn ld_call(
         &mut self,
         hname: &str,
@@ -2241,6 +2482,9 @@ where
         self.try_ld_call(hname, data, func_fr0, func_fr1).unwrap();
     }
 
+    /// Makes call LongData `data` for given LongData handler `hname` only for
+    /// function return 0. `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 1.
     pub fn ld_call_fr0_01<IntoRel>(
         &mut self,
         hname: &str,
@@ -2253,6 +2497,10 @@ where
     {
         self.try_ld_call_fr0_01(hname, data, func, rel).unwrap();
     }
+    /// Makes call LongData `data` for given LongData handler `hname` only for
+    /// function return 0. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
+    /// `rel` specifies jump for function return 1.
     pub fn ld_call_fr0<IntoRel>(
         &mut self,
         hname: &str,
@@ -2268,6 +2516,9 @@ where
             .unwrap();
     }
 
+    /// Makes call LongData `data` for given LongData handler `hname` only for
+    /// function return 1. `func` specifies function to call for function return 0 and 1.
+    /// `rel` specifies jump for function return 0.
     pub fn ld_call_fr1_01<IntoRel>(
         &mut self,
         hname: &str,
@@ -2280,6 +2531,10 @@ where
     {
         self.try_ld_call_fr1_01(hname, data, func, rel).unwrap();
     }
+    /// Makes call LongData `data` for given LongData handler `hname` only for
+    /// function return 1. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
+    /// `rel` specifies jump for function return 0.
     pub fn ld_call_fr1<IntoRel>(
         &mut self,
         hname: &str,
@@ -2295,6 +2550,9 @@ where
             .unwrap();
     }
 
+    /// Makes call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// for function return 0 and function return 1 respectively.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn ld_call_2_01(
         &mut self,
         hname: &str,
@@ -2305,6 +2563,10 @@ where
         self.try_ld_call_2_01(hname, data_fr0, data_fr1, func)
             .unwrap();
     }
+    /// Makes call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// for function return 0 and function return 1 respectively.
+    /// `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn ld_call_2(
         &mut self,
         hname: &str,
@@ -2317,6 +2579,9 @@ where
             .unwrap();
     }
 
+    /// Makes call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// and LongData handler `hname2` for function return 0 and function return 1 respectively.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn ld_call_2x_01(
         &mut self,
         hname: &str,
@@ -2328,6 +2593,10 @@ where
         self.try_ld_call_2x_01(hname, hname2, data_fr0, data_fr1, func)
             .unwrap();
     }
+    /// Makes call LongData `data_fr0` and `data_fr1` for given LongData handler `hname`
+    /// and LongData handler `hname2` for function return 0 and function return 1 respectively.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn ld_call_2x(
         &mut self,
         hname: &str,
@@ -2383,6 +2652,7 @@ where
     }
 }
 
+/// HandlerBuilder error for generation code.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum HandlerBuilderToCodeError<CAE, LAE, BAE, JAE, MAE> {
     #[error("LabelNotFound: {0}")]
@@ -2671,21 +2941,26 @@ where
     }
 }
 
+/// Simple HandlerBuilder for standard usage.
 pub type MISimpleHBuilder = HandlerBuilder<
     MinInfBuilder<String, MinInfBuildInstr<String>>,
     String,
     MinInfBuildInstr<String>,
     MinInfBuildInstr<String>,
 >;
+/// Creates new simple HandlerBuilder for standard usage.
 pub fn mi_simple_hbuilder_new(
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
 ) -> MISimpleHBuilder {
     MISimpleHBuilder::new(MinInfBuilder::new(), ma_return_bits, tb_return_bits)
 }
+/// Creates new simple HandlerBuilder for standard usage (return_bits for all places).
 pub fn mi_simple_hbuilder_new_1(return_bits: Option<usize>) -> MISimpleHBuilder {
     MISimpleHBuilder::new_1(MinInfBuilder::new(), return_bits)
 }
+/// Creates new simple HandlerBuilder for standard usage with extra parameters
+/// (safe ldh mode).
 pub fn mi_simple_hbuilder_new_safe_ldh<L>(
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
@@ -2703,6 +2978,8 @@ where
         tb_ldh_check_name_base,
     )
 }
+/// Creates new simple HandlerBuilder for standard usage with extra parameters
+/// (safe ldh mode).
 pub fn mi_simple_hbuilder_new_1_safe_ldh<L>(
     return_bits: Option<usize>,
     ma_ldh_check_name_base: Option<L>,
@@ -2719,8 +2996,10 @@ where
     )
 }
 
+/// Standard HandlerBuilder with statevar feature for standard usage.
 pub type MIStdSVHBuilder =
     HandlerBuilder<MIStdSVBuilder, String, MinInfBInstrSingleSVInt<String>, MinInfBInstrSV<String>>;
+/// Creates new standard HandlerBuilder with statevar feature for standard usage.
 pub fn mi_std_sv_hbuilder_new(
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
@@ -2732,7 +3011,8 @@ pub fn mi_std_sv_hbuilder_new(
         tb_return_bits,
     )
 }
-
+/// Creates new standard HandlerBuilder with statevar feature for standard usage with
+/// ldh safe mode.
 pub fn mi_std_sv_hbuilder_new_safe_ldh<L>(
     ma_return_bits: Option<usize>,
     tb_return_bits: Option<usize>,
@@ -2751,14 +3031,15 @@ where
         tb_ldh_check_name_base,
     )
 }
-
+/// Creates new standard HandlerBuilder with statevar feature for standard usage.
 pub fn mi_std_sv_hbuilder_new_1(return_bits: Option<usize>, state_num: usize) -> MIStdSVHBuilder {
     MIStdSVHBuilder::new_1(
         MIStdSVBuilder::new(MIStdSVRootBuilder::new(), state_num),
         return_bits,
     )
 }
-
+/// Creates new standard HandlerBuilder with statevar feature for standard usage with
+/// ldh safe mode.
 pub fn mi_std_sv_hbuilder_new_1_safe_ldh<L>(
     return_bits: Option<usize>,
     state_num: usize,
