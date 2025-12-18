@@ -1865,22 +1865,42 @@ where
 
 // LongDataHandler - for long data
 
+/// LongData handler error while adding.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum LongDataSetError {
+    /// Last bits out of range.
     #[error("LastBits out of range (0..8)")]
     LastBitsOutOfRange,
 }
 
+/// LongData handler error
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum LongDataHandlerError<LAE, BAE> {
+    /// Label error.
     #[error("LongDataHandler {0}: LabelError {1}")]
     LabelError(String, LAE),
+    /// Builder error.
     #[error("LongDataHandler {0}: BuilderError {1}")]
     BuilderError(String, BAE),
+    /// Routine handler error.
     #[error("LongDataHandler {0}: RoutineHandlerError: {1}")]
     RoutineHandlerError(String, RoutineHandlerError<LAE, BAE>),
 }
 
+/// LongData handler - object that manages long data.
+///
+/// LongData handler just manages long data that can be very long.
+/// This handler can deduplicates data to save length of code. This handler uses
+/// routine handlers to manage routines to put data.
+/// Data can be put to temp buffer or memory address. If data put in temp buffer then
+/// routine handler stores stack in memory address, otherwise data put in memory address then
+/// routine handler stores stack in temp buffer.
+/// Parameter `per_bits` defines number bits between data bits. if `per_bits` is greater than 1
+/// then `per_bits-1` bits will be skipped for every data bit.
+///
+/// Usage of LongData handler is very simple. Create LongData handler, add new data using
+/// `add_data` and get routine label to put data and use that label.
+/// After usage LongData handler must be installed.
 #[derive(Clone, Debug)]
 pub struct LongDataHandler<Label> {
     name: Label,
@@ -1897,6 +1917,7 @@ impl<Label> LongDataHandler<Label>
 where
     Label: From<String>,
 {
+    /// Creates new LongData handler with name `name`, temp buffer and `per_bits` parameter.
     pub fn new(name: &str, temp_buffer: bool, per_bits: usize) -> Self {
         assert!(1 <= per_bits);
         Self {
@@ -1909,6 +1930,7 @@ where
             counter: 0,
         }
     }
+    /// Creates new LongData handler with name `name`, temp buffer and `per_bits` parameter.
     pub fn new_l<L>(name: L, temp_buffer: bool, per_bits: usize) -> Self
     where
         Label: From<L>,
@@ -1925,14 +1947,17 @@ where
         }
     }
 
+    /// Return handler name.
     pub fn name(&self) -> &Label {
         &self.name
     }
 
+    /// Returns true if data put to temp buffer or returns false if data put to memory address.
     pub fn temp_buffer(&self) -> bool {
         self.temp_buffer
     }
 
+    /// Returns `per_bits`.
     pub fn per_bits(&self) -> usize {
         self.per_bits
     }
@@ -2098,7 +2123,9 @@ where
         }
     }
 
-    // data in form: (data_bytes, data_bits, bits_number)
+    /// Tries to add data to LongData handler. `(data, last, last_bits)` defines data
+    /// including last bits. `last` is last bits of data, `last_bits` length of last bits.
+    /// Jump `jump` is next position after routine.
     pub fn try_add_data<L>(
         &mut self,
         (data, last, last_bits): (&[u8], u8, u8),
@@ -2223,6 +2250,9 @@ where
         Ok(start)
     }
 
+    /// Adds data to LongData handler. `(data, last, last_bits)` defines data
+    /// including last bits. `last` is last bits of data, `last_bits` length of last bits.
+    /// Jump `jump` is next position after routine.
     pub fn add_data<L>(&mut self, data: (&[u8], u8, u8), jump: L) -> Label
     where
         Label: From<L>,
@@ -2273,7 +2303,7 @@ where
             .map_err(|e| LongDataHandlerError::BuilderError(self.name.to_string(), e))
     }
 
-    pub fn gen_data_code<Builder, Instr>(
+    fn gen_data_code<Builder, Instr>(
         &self,
         builder: &mut Builder,
         data: u64,
@@ -2360,7 +2390,7 @@ where
         all_ret_bits
     }
 
-    // Returns maximal return bits to call any long data.
+    /// Tries to install LongData handler. It returns maximal return bits to call any long data.
     pub fn try_install<Builder, Instr>(
         mut self,
         builder: &mut Builder,
@@ -2433,6 +2463,7 @@ where
         Ok(max_ret_bits)
     }
 
+    /// Installs LongData handler. It returns maximal return bits to call any long data.
     pub fn install<Builder, Instr>(self, builder: &mut Builder) -> usize
     where
         Builder: MinInfBuilderTrait<Label, Instr> + MinInfLabelTrait<Label>,
@@ -2444,6 +2475,7 @@ where
     }
 }
 
+/// LongData call error.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum LongDataCallError<LAE, BAE> {
     #[error("Call:LongDataHandler {0}: SetError: {1}")]
@@ -2463,7 +2495,8 @@ where
         format!("{}_next_{}", self.name, old_counter).into()
     }
 
-    //
+    /// Tries to call putting long data. `func` specifies function to call for
+    /// function return 0 and 1.
     pub fn try_call_01<Builder, Instr>(
         &mut self,
         builder: &mut Builder,
@@ -2483,6 +2516,8 @@ where
         self.try_call(builder, data, func, func)
     }
 
+    /// Tries to call putting long data. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn try_call<Builder, Instr>(
         &mut self,
         builder: &mut Builder,
@@ -2510,6 +2545,8 @@ where
     }
 
     // xxx
+    /// Tries to call putting long data. `func` specifies function to call for function
+    /// return 0 and 1. Jump is position after routine.
     pub fn try_call_01_jump<Builder, Instr, L>(
         &mut self,
         builder: &mut Builder,
@@ -2531,6 +2568,8 @@ where
         self.try_call_jump(builder, data, func, func, jump)
     }
 
+    /// Tries to call putting long data. `func_fr0` and `func_fr` specifies function to call for
+    /// function return 0 and 1 respectively. Jump is position after routine.
     pub fn try_call_jump<Builder, Instr, L>(
         &mut self,
         builder: &mut Builder,
@@ -2558,6 +2597,8 @@ where
     }
     // xxx
 
+    /// Tries to call putting long data for function return 0. `func` specifies function to call for
+    /// function return 0 and 1. `rel` is jump for function return 1.
     pub fn try_call_fr0_01<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2579,6 +2620,9 @@ where
         self.try_call_fr0(builder, data, func, func, rel)
     }
 
+    /// Tries to call putting long data for function return 0. `func_fr0` and `func_fr1` specifies
+    /// function to call for function return 0 and 1 respectively.
+    /// `rel` is jump for function return 1.
     pub fn try_call_fr0<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2607,6 +2651,8 @@ where
         Ok(())
     }
 
+    /// Tries to call putting long data for function return 1. `func` specifies function to call for
+    /// function return 0 and 1. `rel` is jump for function return 0.
     pub fn try_call_fr1_01<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2628,6 +2674,9 @@ where
         self.try_call_fr1(builder, data, func, func, rel)
     }
 
+    /// Tries to call putting long data for function return 1. `func_fr0` and `func_fr1` specifies
+    /// function to call for function return 0 and 1 respectively.
+    /// `rel` is jump for function return 0.
     pub fn try_call_fr1<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2656,6 +2705,8 @@ where
         Ok(())
     }
 
+    /// Tries to call two various data putting (data_fr0, data_fr1) for function return 0 and 1.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn try_call_2_01<Builder, Instr>(
         &mut self,
         builder: &mut Builder,
@@ -2676,6 +2727,9 @@ where
         self.try_call_2(builder, data_fr0, data_fr1, func, func)
     }
 
+    /// Tries to call two various data putting (data_fr0, data_fr1) for function return 0 and 1.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn try_call_2<Builder, Instr>(
         &mut self,
         builder: &mut Builder,
@@ -2706,6 +2760,9 @@ where
         Ok(())
     }
 
+    /// Tries to call two various data putting (data_fr0, data_fr1) for various LongData handlers
+    /// (self for function return 0, ldh2 for function return 1) for function return 0 and 1.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn try_call_2x_01<Builder, Instr>(
         &mut self,
         ldh2: &mut Self,
@@ -2727,6 +2784,10 @@ where
         self.try_call_2x(ldh2, builder, data_fr0, data_fr1, func, func)
     }
 
+    /// Tries to call two various data putting (data_fr0, data_fr1) for various LongData handlers
+    /// (self for function return 0, ldh2 for function return 1) for function return 0 and 1.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn try_call_2x<Builder, Instr>(
         &mut self,
         ldh2: &mut Self,
@@ -2759,6 +2820,8 @@ where
     }
 
     //
+    /// Calls putting long data. `func` specifies function to call for
+    /// function return 0 and 1.
     pub fn call_01<Builder, Instr>(
         &mut self,
         builder: &mut Builder,
@@ -2773,6 +2836,8 @@ where
         self.try_call_01(builder, data, func).unwrap();
     }
 
+    /// Calls putting long data. `func_fr0` and `func_fr1` specifies function to call for
+    /// function return 0 and 1 respectively.
     pub fn call<Builder, Instr>(
         &mut self,
         builder: &mut Builder,
@@ -2788,6 +2853,8 @@ where
         self.try_call(builder, data, func_fr0, func_fr1).unwrap();
     }
 
+    /// Calls putting long data for function return 0. `func` specifies function to call for
+    /// function return 0 and 1. `rel` is jump for function return 1.
     pub fn call_fr0_01<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2804,6 +2871,9 @@ where
         self.try_call_fr0_01(builder, data, func, rel).unwrap();
     }
 
+    /// Calls putting long data for function return 0. `func_fr0` and `func_fr1` specifies
+    /// function to call for function return 0 and 1 respectively.
+    /// `rel` is jump for function return 1.
     pub fn call_fr0<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2822,6 +2892,8 @@ where
             .unwrap();
     }
 
+    /// Calls putting long data for function return 1. `func` specifies function to call for
+    /// function return 0 and 1. `rel` is jump for function return 0.
     pub fn call_fr1_01<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2838,6 +2910,9 @@ where
         self.try_call_fr1_01(builder, data, func, rel).unwrap();
     }
 
+    /// Calls putting long data for function return 1. `func_fr0` and `func_fr1` specifies
+    /// function to call for function return 0 and 1 respectively.
+    /// `rel` is jump for function return 0.
     pub fn call_fr1<Builder, Instr, IntoRel>(
         &mut self,
         builder: &mut Builder,
@@ -2872,6 +2947,8 @@ where
             .unwrap();
     }
 
+    /// Calls two various data putting (data_fr0, data_fr1) for function return 0 and 1.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn call_2<Builder, Instr>(
         &mut self,
         builder: &mut Builder,
@@ -2889,6 +2966,9 @@ where
             .unwrap();
     }
 
+    /// Calls two various data putting (data_fr0, data_fr1) for function return 0 and 1.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn call_2x_01<Builder, Instr>(
         &mut self,
         ldh2: &mut Self,
@@ -2906,6 +2986,9 @@ where
             .unwrap();
     }
 
+    /// Calls two various data putting (data_fr0, data_fr1) for various LongData handlers
+    /// (self for function return 0, ldh2 for function return 1) for function return 0 and 1.
+    /// `func` specifies function to call for function return 0 and 1.
     pub fn call_2x<Builder, Instr>(
         &mut self,
         ldh2: &mut Self,
@@ -2924,6 +3007,10 @@ where
             .unwrap();
     }
 
+    /// Calls two various data putting (data_fr0, data_fr1) for various LongData handlers
+    /// (self for function return 0, ldh2 for function return 1) for function return 0 and 1.
+    /// `func_fr0` and `func_fr1` specifies function to call for function return 0 and 1
+    /// respectively.
     pub fn call_01_jump<Builder, Instr, L>(
         &mut self,
         builder: &mut Builder,

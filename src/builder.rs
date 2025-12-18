@@ -1016,7 +1016,7 @@ pub struct MinInfRelSV<Label> {
     /// Relative position.
     pub rel: MinInfRel<Label>,
     /// Statevar value .
-    pub value: Option<usize>,          // state variable value,
+    pub value: Option<usize>, // state variable value,
     /// Next states number of statevar.
     pub next_state_num: Option<usize>, // next state num
 }
@@ -1894,12 +1894,7 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         MinInfRelSV<Label>: From<IntoRel1>,
     {
         Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func0,
-                func1,
-                next.clone(),
-                next,
-            )],
+            instrs: vec![MinInfBInstrSingleSV::new(func0, func1, next.clone(), next)],
         }
     }
 
@@ -1911,12 +1906,7 @@ impl<Label: Clone> MinInfBInstrSV<Label> {
         MinInfRelSV<Label>: From<IntoRel1>,
     {
         Self {
-            instrs: vec![MinInfBInstrSingleSV::new(
-                func,
-                func,
-                next.clone(),
-                next,
-            )],
+            instrs: vec![MinInfBInstrSingleSV::new(func, func, next.clone(), next)],
         }
     }
 
