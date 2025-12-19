@@ -225,6 +225,10 @@ where
     /// Creates new handler builder with given builder and optional parameter
     /// `return_bits` for all routine handlers.
     /// This creator for SafeLDH that check if LongDataHandler can breaks stack limit.
+    /// `ma_ldh_check_name_base` is base name of routine to check and fix stack for
+    /// LongDataHandler that put data to memory address.
+    /// `tb_ldh_check_name_base` is base name of routine to check and fix stack for
+    /// LongDataHandler that put data to temp buffer.
     pub fn new_1_safe_ldh<L>(
         b: Builder,
         return_bits: Option<usize>,
@@ -789,6 +793,8 @@ where
 
     // Set place where LongDataHandler check and fix routine for stack will be appended
     // to make checks in code in builder.
+    /// Tries to add position at code where LongDataHandler stack will be checked and
+    /// optionally fixed. At this position will be appended code to that work.
     pub fn try_ldh_start<L>(&mut self, label: L) -> Result<(), HandlerBuilderError<()>>
     where
         Label: From<L>,
@@ -800,6 +806,8 @@ where
             Err(HandlerBuilderError::LDHStartsDefined)
         }
     }
+    /// Adds position at code where LongDataHandler stack will be checked and optionally fixed.
+    /// At this position will be appended code to that work.
     pub fn ldh_start<L>(&mut self, label: L)
     where
         Label: From<L>,
