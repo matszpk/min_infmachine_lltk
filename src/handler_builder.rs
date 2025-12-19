@@ -727,7 +727,8 @@ where
     }
 
     /// Tries to add LongData with return jump `jump`. `data` specifies data to put.
-    /// `hname` is LongData handler.
+    /// `hname` is LongData handler. Tuple of data contains: data byte slice,
+    /// last bits of data, number of last bits of data.
     pub fn try_add_longdata<L>(
         &mut self,
         hname: &str,
@@ -748,7 +749,8 @@ where
         }
     }
     /// Adds LongData with return jump `jump`. `data` specifies data to put.
-    /// `hname` is LongData handler.
+    /// `hname` is LongData handler. Tuple of data contains: data byte slice,
+    /// last bits of data, number of last bits of data.
     pub fn add_longdata<L>(&mut self, hname: &str, data: (&[u8], u8, u8), jump: L) -> Label
     where
         Label: From<L>,
