@@ -1,3 +1,5 @@
+//! Module provides final transition table (code) optimization routines.
+
 use super::*;
 
 use std::collections::{HashMap, HashSet};

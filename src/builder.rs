@@ -1,3 +1,5 @@
+//! Main builder module. It provides builders to build machine.
+
 use std::collections::{BTreeMap, HashSet};
 use std::convert::Infallible;
 use std::hash::Hash;

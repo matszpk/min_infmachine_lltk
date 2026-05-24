@@ -1,3 +1,6 @@
+//! Module that provides HandlerBuilder - object that integrates handlers with builder to
+//! simplify building MinInfMachines.
+
 use crate::builder::*;
 use crate::handler::*;
 use crate::*;

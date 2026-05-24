@@ -1,3 +1,11 @@
+//! Module provides few handlers (helpers) to write structured code.
+//! It provides following helpers:
+//!
+//! * `RoutineHandler` - to write routines and its calls.
+//! * `DataHandler` - simplify write multiple short data to memory address or temp buffer.
+//! * `IndirectJumpHandler` - to write indirect jumps based on some values.
+//! * `LongDataHandler` - to put big datas memory address or temp_buffer.
+
 use crate::builder::*;
 use crate::*;
 
