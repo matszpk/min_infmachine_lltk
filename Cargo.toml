@@ -1,11 +1,18 @@
 [package]
 name = "min_infmachine_lltk"
+authors = ["Mateusz Szpakowski"]
+license = "Apache-2.0"
 version = "0.1.0"
 edition = "2024"
+description = "The MinInfMachine Low Level Toolkit."
+repository = "https://github.com/matszpk/min_infmachine_lltk"
+documentation = "https://docs.rs/min_infmachine_lltk"
+keywords = ["logic", "circuit", "machine"]
+categories = ["science", "mathematics"]
 
 [dependencies]
 thiserror = "1.0"
 gate_calc_log_bits = "0.1.0"
 
 [dev-dependencies]
-min_infmachine = { path = "../min_infmachine", version = "0.1.0" }
+min_infmachine = "0.1.0"
